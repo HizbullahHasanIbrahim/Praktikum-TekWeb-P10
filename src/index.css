@@ -1,4 +1,6 @@
 :root {
+  color-scheme: light;
+
   /* Palet Utama & Permukaan (Clearday) */
   --primary: #1257e3;
   --primary-hover: #0e46bd;
@@ -18,8 +20,8 @@
   --sky: #1b63d6;
   --sky-low: #4a90ea;
   --on-sky: #ffffff;
-  --on-sky-variant: #edf4ff;
-  --sky-glass: rgba(11, 18, 32, 0.16);
+  --on-sky-variant: rgba(255, 255, 255, 0.94);
+  --sky-glass: rgba(11, 18, 32, 0.22);
 
   --inverse-surface: #0b1220;
   --inverse-surface-hover: #1b2740;
@@ -27,7 +29,7 @@
 
   /* Garis, Kaca, & Bayangan */
   --glass-rim: rgba(255, 255, 255, 0.28);
-  --halo: rgba(255, 255, 255, 0.28);
+  --halo: rgba(255, 255, 255, 0.14);
   --scrim: rgba(11, 18, 32, 0.48);
   --hairline: rgba(11, 18, 32, 0.08);
   --hairline-strong: rgba(11, 18, 32, 0.16);
@@ -64,6 +66,7 @@
 
 html {
   scroll-behavior: smooth;
+  scrollbar-gutter: stable;
   -webkit-text-size-adjust: 100%;
 }
 
