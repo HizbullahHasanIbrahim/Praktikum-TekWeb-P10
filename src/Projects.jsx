@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 
 const projects = [
   {
@@ -109,14 +110,372 @@ function isOutsideDialogBox(event, dialog) {
   );
 }
 
-export default function Projects() {
+function runViewTransition(updateFn) {
+  const prefersReduced =
+    typeof window !== 'undefined' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  if (prefersReduced || typeof document.startViewTransition !== 'function') {
+    updateFn();
+    return;
+  }
+
+  document.startViewTransition(() => {
+    flushSync(updateFn);
+  });
+}
+
+export default function Projects({ onNavigate, initialEdge = 'start' }) {
+  const initialTotalPages = Math.ceil(projects.length / 2);
   const [selectedProject, setSelectedProject] = useState(null);
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [failedSrcs, setFailedSrcs] = useState({});
+
+  const [canScrollPrev, setCanScrollPrev] = useState(() => initialEdge === 'end');
+  const [canScrollNext, setCanScrollNext] = useState(() => initialEdge !== 'end');
+  const [activePage, setActivePage] = useState(() =>
+    initialEdge === 'end' ? initialTotalPages : 1
+  );
+  const [totalPages, setTotalPages] = useState(initialTotalPages);
+
+  const sectionRef = useRef(null);
+  const viewportRef = useRef(null);
+  const trackRef = useRef(null);
+  const progressRef = useRef(null);
+  const prevBtnRef = useRef(null);
+  const nextBtnRef = useRef(null);
   const dialogRef = useRef(null);
   const pressedBackdropRef = useRef(false);
+  const selectedProjectRef = useRef(null);
+  const onNavigateRef = useRef(onNavigate);
+  const targetScrollLeftRef = useRef(null);
+  const lerpFrameRef = useRef(0);
+  const edgeReachedAtRef = useRef(0);
+  const edgeAccRef = useRef(0);
+  const edgeResetTimerRef = useRef(null);
+  const atLeftEdgeRef = useRef(initialEdge !== 'end');
+  const atRightEdgeRef = useRef(initialEdge === 'end');
+  const lastUiStateRef = useRef({
+    canPrev: initialEdge === 'end',
+    canNext: initialEdge !== 'end',
+    activePage: initialEdge === 'end' ? initialTotalPages : 1,
+    totalPages: initialTotalPages,
+  });
 
   useEffect(() => {
+    onNavigateRef.current = onNavigate;
+  }, [onNavigate]);
+
+  useLayoutEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+
+    targetScrollLeftRef.current = null;
+    if (lerpFrameRef.current) {
+      window.cancelAnimationFrame(lerpFrameRef.current);
+      lerpFrameRef.current = 0;
+    }
+    edgeAccRef.current = 0;
+    if (edgeResetTimerRef.current) {
+      window.clearTimeout(edgeResetTimerRef.current);
+      edgeResetTimerRef.current = null;
+    }
+
+    const maxScroll = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
+    if (initialEdge === 'end') {
+      viewport.scrollLeft = maxScroll;
+      atLeftEdgeRef.current = maxScroll <= 2;
+      atRightEdgeRef.current = true;
+      edgeReachedAtRef.current = performance.now();
+      if (progressRef.current) {
+        progressRef.current.style.transform = maxScroll > 0 ? 'scaleX(1)' : 'scaleX(0)';
+      }
+    } else {
+      viewport.scrollLeft = 0;
+      atLeftEdgeRef.current = true;
+      atRightEdgeRef.current = maxScroll <= 2;
+      edgeReachedAtRef.current = performance.now();
+      if (progressRef.current) {
+        progressRef.current.style.transform = 'scaleX(0)';
+      }
+    }
+  }, [initialEdge]);
+
+  useEffect(() => {
+    const section = sectionRef.current;
+    const viewport = viewportRef.current;
+    const track = trackRef.current;
+    if (!section || !viewport || !track) return undefined;
+
+    let syncFrameId = 0;
+
+    const resetEdgeAcc = () => {
+      edgeAccRef.current = 0;
+      if (edgeResetTimerRef.current) {
+        window.clearTimeout(edgeResetTimerRef.current);
+        edgeResetTimerRef.current = null;
+      }
+    };
+
+    const stopWheelLerp = () => {
+      targetScrollLeftRef.current = null;
+      if (lerpFrameRef.current) {
+        window.cancelAnimationFrame(lerpFrameRef.current);
+        lerpFrameRef.current = 0;
+      }
+    };
+
+    const syncViewportMetrics = () => {
+      const vpStyles = window.getComputedStyle(viewport);
+      const padX =
+        (Number.parseFloat(vpStyles.paddingLeft) || 0) +
+        (Number.parseFloat(vpStyles.paddingRight) || 0);
+      const contentWidth = Math.max(0, viewport.clientWidth - padX);
+
+      const trackStyles = window.getComputedStyle(track);
+      const gap = Number.parseFloat(trackStyles.columnGap || trackStyles.gap) || 24;
+      const firstItem = track.firstElementChild;
+      const itemWidth = firstItem ? firstItem.getBoundingClientRect().width : contentWidth;
+      const cardsPerView =
+        itemWidth > 0
+          ? Math.max(1, Math.round((contentWidth + gap) / (itemWidth + gap)))
+          : 1;
+      const nextTotalPages = Math.max(1, Math.ceil(projects.length / cardsPerView));
+
+      const maxScroll = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
+      const currentLeft = viewport.scrollLeft;
+      const atLeft = currentLeft <= 2;
+      const atRight = maxScroll > 2 ? currentLeft >= maxScroll - 2 : true;
+
+      if ((atLeft && !atLeftEdgeRef.current) || (atRight && !atRightEdgeRef.current)) {
+        edgeReachedAtRef.current = performance.now();
+      }
+      atLeftEdgeRef.current = atLeft;
+      atRightEdgeRef.current = atRight;
+
+      const nextCanPrev = currentLeft > 4;
+      const nextCanNext = currentLeft < maxScroll - 4;
+      const progress = maxScroll > 0 ? Math.min(1, Math.max(0, currentLeft / maxScroll)) : 0;
+
+      if (progressRef.current) {
+        progressRef.current.style.transform = `scaleX(${progress})`;
+      }
+
+      let nextPage = 1;
+      if (maxScroll > 0) {
+        if (!nextCanNext) {
+          nextPage = nextTotalPages;
+        } else if (!nextCanPrev) {
+          nextPage = 1;
+        } else {
+          nextPage = Math.min(
+            nextTotalPages,
+            Math.max(1, Math.round(progress * (nextTotalPages - 1)) + 1)
+          );
+        }
+      }
+
+      if (!nextCanPrev && document.activeElement === prevBtnRef.current && nextCanNext) {
+        nextBtnRef.current?.focus();
+      } else if (!nextCanNext && document.activeElement === nextBtnRef.current && nextCanPrev) {
+        prevBtnRef.current?.focus();
+      }
+
+      const prev = lastUiStateRef.current;
+      if (prev.canPrev !== nextCanPrev) {
+        prev.canPrev = nextCanPrev;
+        setCanScrollPrev(nextCanPrev);
+      }
+      if (prev.canNext !== nextCanNext) {
+        prev.canNext = nextCanNext;
+        setCanScrollNext(nextCanNext);
+      }
+      if (prev.activePage !== nextPage) {
+        prev.activePage = nextPage;
+        setActivePage(nextPage);
+      }
+      if (prev.totalPages !== nextTotalPages) {
+        prev.totalPages = nextTotalPages;
+        setTotalPages(nextTotalPages);
+      }
+    };
+
+    const scheduleSync = () => {
+      if (syncFrameId) return;
+      syncFrameId = window.requestAnimationFrame(() => {
+        syncFrameId = 0;
+        syncViewportMetrics();
+      });
+    };
+
+    const handleSectionWheel = (event) => {
+      if (!window.matchMedia('(min-width: 1024px)').matches) return;
+      if (selectedProjectRef.current !== null || dialogRef.current?.open) return;
+      if (document.documentElement.dataset.transitionDir) {
+        event.preventDefault();
+        return;
+      }
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+
+      let delta = event.deltaY;
+      if (event.deltaMode === 1) {
+        delta *= 16;
+      } else if (event.deltaMode === 2) {
+        delta *= viewport.clientHeight;
+      }
+      if (Math.abs(delta) < 0.5) return;
+
+      const hasVerticalOverflow =
+        document.documentElement.scrollHeight > window.innerHeight + 16;
+      const isOverViewport =
+        event.target instanceof Node && viewport.contains(event.target);
+      if (hasVerticalOverflow && !isOverViewport) {
+        const atTop = window.scrollY <= 2;
+        const atBottom =
+          window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
+        if ((delta > 0 && !atBottom) || (delta < 0 && !atTop)) {
+          resetEdgeAcc();
+          return;
+        }
+      }
+
+      const maxScrollLeft = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
+      const currentTarget = targetScrollLeftRef.current ?? viewport.scrollLeft;
+      const canMoveRight = delta > 0 && currentTarget < maxScrollLeft - 2;
+      const canMoveLeft = delta < 0 && currentTarget > 2;
+
+      // Kasus 1: Masih ada ruang geser horizontal pada strip kartu
+      if (maxScrollLeft > 2 && (canMoveRight || canMoveLeft)) {
+        resetEdgeAcc();
+        event.preventDefault();
+
+        const nextTarget = Math.min(maxScrollLeft, Math.max(0, currentTarget + delta));
+        if (
+          (delta > 0 && nextTarget >= maxScrollLeft - 2) ||
+          (delta < 0 && nextTarget <= 2)
+        ) {
+          edgeReachedAtRef.current = performance.now();
+        }
+
+        const prefersReducedMotion =
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        if (prefersReducedMotion) {
+          stopWheelLerp();
+          viewport.scrollLeft = nextTarget;
+          return;
+        }
+
+        targetScrollLeftRef.current = nextTarget;
+        if (!lerpFrameRef.current) {
+          const stepLerp = () => {
+            const target = targetScrollLeftRef.current;
+            if (target === null) {
+              lerpFrameRef.current = 0;
+              return;
+            }
+            const current = viewport.scrollLeft;
+            const diff = target - current;
+            if (Math.abs(diff) < 0.5) {
+              viewport.scrollLeft = target;
+              targetScrollLeftRef.current = null;
+              lerpFrameRef.current = 0;
+              if (target >= maxScrollLeft - 2 || target <= 2) {
+                edgeReachedAtRef.current = performance.now();
+              }
+              return;
+            }
+            viewport.scrollLeft = current + diff * 0.18;
+            lerpFrameRef.current = window.requestAnimationFrame(stepLerp);
+          };
+          lerpFrameRef.current = window.requestAnimationFrame(stepLerp);
+        }
+        return;
+      }
+
+      // Kasus 2: Sudah mentok di ujung kanan atau kiri -> edge buffer -> pindah halaman
+      event.preventDefault();
+
+      const atRightBound = delta > 0 && viewport.scrollLeft >= maxScrollLeft - 2;
+      const atLeftBound = delta < 0 && viewport.scrollLeft <= 2;
+      if (!atRightBound && !atLeftBound) {
+        resetEdgeAcc();
+        edgeReachedAtRef.current = performance.now();
+        return;
+      }
+
+      const now = performance.now();
+      if (now - edgeReachedAtRef.current < 280) {
+        resetEdgeAcc();
+        return;
+      }
+
+      if (edgeAccRef.current !== 0 && Math.sign(delta) !== Math.sign(edgeAccRef.current)) {
+        edgeAccRef.current = 0;
+      }
+      edgeAccRef.current += delta;
+
+      if (edgeResetTimerRef.current) {
+        window.clearTimeout(edgeResetTimerRef.current);
+      }
+      edgeResetTimerRef.current = window.setTimeout(() => {
+        edgeAccRef.current = 0;
+        edgeResetTimerRef.current = null;
+      }, 220);
+
+      if (Math.abs(edgeAccRef.current) >= 70) {
+        resetEdgeAcc();
+        onNavigateRef.current(atRightBound ? 'kontak' : 'tentang');
+      }
+    };
+
+    syncFrameId = window.requestAnimationFrame(() => {
+      syncFrameId = 0;
+      syncViewportMetrics();
+    });
+
+    const resizeObserver =
+      typeof ResizeObserver === 'function'
+        ? new ResizeObserver(scheduleSync)
+        : null;
+
+    if (resizeObserver) {
+      resizeObserver.observe(viewport);
+      resizeObserver.observe(track);
+    }
+
+    viewport.addEventListener('scroll', scheduleSync, { passive: true });
+    viewport.addEventListener('pointerdown', stopWheelLerp, { passive: true });
+    viewport.addEventListener('touchstart', stopWheelLerp, { passive: true });
+    section.addEventListener('wheel', handleSectionWheel, { passive: false });
+    window.addEventListener('resize', scheduleSync);
+
+    return () => {
+      stopWheelLerp();
+      resetEdgeAcc();
+      if (syncFrameId) {
+        window.cancelAnimationFrame(syncFrameId);
+      }
+      resizeObserver?.disconnect();
+      viewport.removeEventListener('scroll', scheduleSync);
+      viewport.removeEventListener('pointerdown', stopWheelLerp);
+      viewport.removeEventListener('touchstart', stopWheelLerp);
+      section.removeEventListener('wheel', handleSectionWheel);
+      window.removeEventListener('resize', scheduleSync);
+    };
+  }, []);
+
+  useEffect(() => {
+    selectedProjectRef.current = selectedProject;
+    if (selectedProject) {
+      targetScrollLeftRef.current = null;
+      if (lerpFrameRef.current) {
+        window.cancelAnimationFrame(lerpFrameRef.current);
+        lerpFrameRef.current = 0;
+      }
+    }
+
     const dialog = dialogRef.current;
     if (!dialog || !selectedProject) return undefined;
 
@@ -130,6 +489,69 @@ export default function Projects() {
       }
     };
   }, [selectedProject]);
+
+  function scrollTrack(direction) {
+    const viewport = viewportRef.current;
+    const track = trackRef.current;
+    if (!viewport || !track) return;
+    if ((direction > 0 && !canScrollNext) || (direction < 0 && !canScrollPrev)) return;
+
+    targetScrollLeftRef.current = null;
+    if (lerpFrameRef.current) {
+      window.cancelAnimationFrame(lerpFrameRef.current);
+      lerpFrameRef.current = 0;
+    }
+
+    const maxScrollLeft = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
+    if (maxScrollLeft <= 0) return;
+
+    const currentOffset = viewport.scrollLeft;
+    const step = Math.max(viewport.clientWidth * 0.85, 320) * direction;
+    const rawTarget = Math.min(maxScrollLeft, Math.max(0, currentOffset + step));
+
+    const snapOffsets = Array.from(track.children, (child) =>
+      Math.min(maxScrollLeft, Math.max(0, child.offsetLeft))
+    );
+
+    let targetLeft = rawTarget;
+    if (snapOffsets.length > 0) {
+      targetLeft = snapOffsets.reduce((closest, offset) =>
+        Math.abs(offset - rawTarget) < Math.abs(closest - rawTarget) ? offset : closest
+      );
+
+      const roundedCurrent = Math.round(currentOffset);
+      if (Math.round(targetLeft) === roundedCurrent) {
+        const candidates = direction > 0 ? snapOffsets : [...snapOffsets].reverse();
+        const nextOffset = candidates.find((offset) =>
+          direction > 0 ? offset > roundedCurrent + 2 : offset < roundedCurrent - 2
+        );
+        if (nextOffset !== undefined) {
+          targetLeft = nextOffset;
+        }
+      }
+    }
+
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    viewport.scrollTo({
+      left: targetLeft,
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+    });
+  }
+
+  function handleTrackKeyDown(event) {
+    if (event.target !== viewportRef.current) return;
+
+    if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      scrollTrack(1);
+    } else if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      scrollTrack(-1);
+    }
+  }
 
   function openProjectModal(project) {
     setSelectedProject(project);
@@ -170,6 +592,11 @@ export default function Projects() {
     }
   }
 
+  function handleGallerySelect(index) {
+    if (index === activeImageIdx) return;
+    runViewTransition(() => setActiveImageIdx(index));
+  }
+
   function markImageFailed(src) {
     setFailedSrcs((prev) => (prev[src] ? prev : { ...prev, [src]: true }));
   }
@@ -179,97 +606,186 @@ export default function Projects() {
     : null;
 
   return (
-    <section id="proyek" className="section projects-section">
+    <section ref={sectionRef} id="proyek" className="section page-view projects-view">
       <div className="container">
         {/* Heading Block: Two-Tone Headline */}
         <div className="section-heading">
-          <h2 className="section-headline">
+          <h1 className="section-headline">
             Karya Web &amp;{' '}
             <span className="headline-accent">Eksperimen 3D</span>
-          </h2>
+          </h1>
 
           <p className="section-intro">
             Enam proyek pilihan dari ruang kerja kolaboratif hingga simulasi 3D di browser. Pilih Lihat Detail untuk meninjau galeri antarmuka dan arsitektur tiap proyek.
           </p>
         </div>
 
-        {/* Grid 6 Kartu Proyek (Array of Objects + .map() dengan key unik) */}
-        <div className="projects-grid">
-          {projects.map((project) => {
-            const cover = project.images[0];
-            const isCoverFailed = Boolean(failedSrcs[cover.src]);
+        {/* Toolbar Navigasi & Indikator Progres */}
+        <div className="projects-toolbar">
+          <div className="projects-status">
+            <p className="projects-position tabular-nums" aria-live="polite">
+              <span className="sr-only">Halaman </span>
+              <span className="projects-position-current">{activePage}</span>
+              <span className="projects-position-sep" aria-hidden="true">/</span>
+              <span className="sr-only"> dari </span>
+              <span>{totalPages}</span>
+            </p>
 
-            return (
-              <div key={project.id} className="card-tray">
-                <article className="card card-wash project-card">
-                  <div className="project-thumb">
-                    {!isCoverFailed ? (
-                      <img
-                        src={cover.src}
-                        alt={`Tangkapan layar ${project.title}`}
-                        width={640}
-                        height={400}
-                        loading="lazy"
-                        decoding="async"
-                        className="project-thumb-img"
-                        onError={() => markImageFailed(cover.src)}
-                      />
-                    ) : (
-                      <div
-                        className="project-thumb-fallback"
-                        role="img"
-                        aria-label={`Preview ${project.title}`}
-                      >
-                        <span className="fallback-eyebrow">{project.category}</span>
-                        <span className="fallback-title">{project.title}</span>
-                      </div>
-                    )}
-                  </div>
+            <div className="projects-progress-track" aria-hidden="true">
+              <div ref={progressRef} className="projects-progress-fill" />
+            </div>
+          </div>
 
-                  <div className="project-meta-row">
-                    <span className="meta-tag">{project.category}</span>
-                    {project.featured && (
-                      <span className="featured-chip">Proyek Utama</span>
-                    )}
-                  </div>
+          <div className="projects-nav-actions">
+            <button
+              ref={prevBtnRef}
+              type="button"
+              className="carousel-btn"
+              aria-label="Proyek sebelumnya"
+              disabled={!canScrollPrev}
+              onClick={() => scrollTrack(-1)}
+            >
+              <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M13 8H3M7 4 3 8l4 4" />
+              </svg>
+            </button>
 
-                  <h3 className="card-title project-title">{project.title}</h3>
-                  <p className="project-summary">{project.summary}</p>
-
-                  <ul className="project-tech-list">
-                    {project.tech.map((item) => (
-                      <li key={item} className="tech-pill">
-                        {item}
-                      </li>
-                    ))}
-                  </ul>
-
-                  <div className="project-card-footer">
-                    <button
-                      type="button"
-                      className="text-link-btn"
-                      onClick={() => openProjectModal(project)}
-                    >
-                      <span>Lihat Detail</span>
-                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        <path d="M3 8h10M9 4l4 4-4 4" />
-                      </svg>
-                    </button>
-
-                    <a
-                      href={project.github}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="project-repo-link"
-                    >
-                      GitHub
-                    </a>
-                  </div>
-                </article>
-              </div>
-            );
-          })}
+            <button
+              ref={nextBtnRef}
+              type="button"
+              className="carousel-btn"
+              aria-label="Proyek berikutnya"
+              disabled={!canScrollNext}
+              onClick={() => scrollTrack(1)}
+            >
+              <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M3 8h10M9 4l4 4-4 4" />
+              </svg>
+            </button>
+          </div>
         </div>
+
+        {/* Horizontal Scroll Strip 6 Kartu Proyek (Array of Objects + .map() dengan key unik) */}
+        <div
+          ref={viewportRef}
+          className="projects-viewport"
+          role="region"
+          aria-label="Daftar proyek dapat digeser ke samping"
+          tabIndex={0}
+          onKeyDown={handleTrackKeyDown}
+        >
+          <div ref={trackRef} className="projects-track">
+            {projects.map((project, index) => {
+              const cover = project.images[0];
+              const isCoverFailed = Boolean(failedSrcs[cover.src]);
+
+              return (
+                <div
+                  key={project.id}
+                  className="card-tray"
+                  role="group"
+                  aria-roledescription="slide"
+                  aria-label={`${index + 1} dari ${projects.length}: ${project.title}`}
+                >
+                  <article className="card card-wash project-card">
+                    <div className="project-thumb">
+                      {!isCoverFailed ? (
+                        <img
+                          src={cover.src}
+                          alt={`Tangkapan layar ${project.title}`}
+                          width={640}
+                          height={400}
+                          decoding="async"
+                          className="project-thumb-img"
+                          onError={() => markImageFailed(cover.src)}
+                        />
+                      ) : (
+                        <div
+                          className="project-thumb-fallback"
+                          role="img"
+                          aria-label={`Preview ${project.title}`}
+                        >
+                          <span className="fallback-eyebrow">{project.category}</span>
+                          <span className="fallback-title">{project.title}</span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="project-meta-row">
+                      <span className="meta-tag">{project.category}</span>
+                      {project.featured && (
+                        <span className="featured-chip">Proyek Utama</span>
+                      )}
+                    </div>
+
+                    <h2 className="card-title project-title">{project.title}</h2>
+                    <p className="project-summary">{project.summary}</p>
+
+                    <ul className="project-tech-list">
+                      {project.tech.map((item) => (
+                        <li key={item} className="tech-pill">
+                          {item}
+                        </li>
+                      ))}
+                    </ul>
+
+                    <div className="project-card-footer">
+                      <button
+                        type="button"
+                        className="text-link-btn"
+                        onClick={() => openProjectModal(project)}
+                      >
+                        <span>Lihat Detail</span>
+                        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M3 8h10M9 4l4 4-4 4" />
+                        </svg>
+                      </button>
+
+                      <a
+                        href={project.github}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="project-repo-link"
+                      >
+                        GitHub
+                      </a>
+                    </div>
+                  </article>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <nav className="page-footer-nav" aria-label="Navigasi antar halaman">
+          <a
+            href="#tentang"
+            className="page-nav-link page-nav-prev"
+            onClick={(event) => {
+              event.preventDefault();
+              onNavigate('tentang');
+            }}
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M13 8H3M7 4 3 8l4 4" />
+            </svg>
+            <span>Tentang</span>
+          </a>
+
+          <a
+            href="#kontak"
+            className="page-nav-link page-nav-next"
+            onClick={(event) => {
+              event.preventDefault();
+              onNavigate('kontak');
+            }}
+          >
+            <span>Hubungi Saya</span>
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M3 8h10M9 4l4 4-4 4" />
+            </svg>
+          </a>
+        </nav>
       </div>
 
       {/* Modal Detail Proyek menggunakan Native <dialog> (React 19 Pattern) */}
@@ -345,7 +861,7 @@ export default function Projects() {
                         type="button"
                         className={`filter-chip ${isCurrent ? 'is-selected' : ''}`}
                         aria-pressed={isCurrent}
-                        onClick={() => setActiveImageIdx(index)}
+                        onClick={() => handleGallerySelect(index)}
                       >
                         {img.label}
                       </button>

@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 
 const bioParagraphs = [
   {
@@ -51,23 +52,49 @@ const skills = [
   { name: 'Git', category: 'Desain & Tools' },
 ];
 
-export default function About() {
+function runViewTransition(updateFn) {
+  const prefersReduced =
+    typeof window !== 'undefined' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  if (prefersReduced || typeof document.startViewTransition !== 'function') {
+    updateFn();
+    return;
+  }
+
+  document.startViewTransition(() => {
+    flushSync(updateFn);
+  });
+}
+
+export default function About({ onNavigate }) {
   const [activeCategory, setActiveCategory] = useState('Semua');
+  const allChipRef = useRef(null);
 
   const filteredSkills =
     activeCategory === 'Semua'
       ? skills
       : skills.filter((skill) => skill.category === activeCategory);
 
+  function handleCategorySelect(category) {
+    if (category === activeCategory) return;
+    runViewTransition(() => setActiveCategory(category));
+  }
+
+  function handleResetCategory() {
+    runViewTransition(() => setActiveCategory('Semua'));
+    allChipRef.current?.focus();
+  }
+
   return (
-    <section id="tentang" className="section about-section">
+    <section id="tentang" className="section page-view about-view">
       <div className="container">
         {/* Heading Block: Two-Tone Headline */}
         <div className="section-heading">
-          <h2 className="section-headline">
+          <h1 className="section-headline">
             Membangun Web dengan{' '}
             <span className="headline-accent">Fokus Antarmuka</span>
-          </h2>
+          </h1>
 
           <p className="section-intro">
             Menjembatani rancangan desain di Figma dengan kode front-end yang responsif dan siap dijalankan langsung di browser.
@@ -112,7 +139,7 @@ export default function About() {
                         <line x1="11" y1="4" x2="9" y2="16" />
                       </svg>
                     </span>
-                    <h3 className="card-title">Daftar Keahlian</h3>
+                    <h2 className="card-title">Daftar Keahlian</h2>
                   </div>
 
                   <span className="meta-tag tabular-nums">
@@ -127,10 +154,11 @@ export default function About() {
                     return (
                       <button
                         key={category}
+                        ref={category === 'Semua' ? allChipRef : undefined}
                         type="button"
                         className={`filter-chip ${isSelected ? 'is-selected' : ''}`}
                         aria-pressed={isSelected}
-                        onClick={() => setActiveCategory(category)}
+                        onClick={() => handleCategorySelect(category)}
                       >
                         {category}
                       </button>
@@ -154,7 +182,7 @@ export default function About() {
                     <button
                       type="button"
                       className="text-reset-btn"
-                      onClick={() => setActiveCategory('Semua')}
+                      onClick={handleResetCategory}
                     >
                       Tampilkan semua
                     </button>
@@ -164,6 +192,36 @@ export default function About() {
             </div>
           </div>
         </div>
+
+        <nav className="page-footer-nav" aria-label="Navigasi antar halaman">
+          <a
+            href="#home"
+            className="page-nav-link page-nav-prev"
+            onClick={(event) => {
+              event.preventDefault();
+              onNavigate('home');
+            }}
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M13 8H3M7 4 3 8l4 4" />
+            </svg>
+            <span>Beranda</span>
+          </a>
+
+          <a
+            href="#proyek"
+            className="page-nav-link page-nav-next"
+            onClick={(event) => {
+              event.preventDefault();
+              onNavigate('proyek');
+            }}
+          >
+            <span>Lanjut ke Proyek</span>
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M3 8h10M9 4l4 4-4 4" />
+            </svg>
+          </a>
+        </nav>
       </div>
     </section>
   );
