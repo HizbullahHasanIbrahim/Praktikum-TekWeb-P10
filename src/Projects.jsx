@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
+import { renderStaggerWords, runScopedViewTransition } from './motionUtils';
 
 const projects = [
   {
@@ -110,21 +110,6 @@ function isOutsideDialogBox(event, dialog) {
   );
 }
 
-function runViewTransition(updateFn) {
-  const prefersReduced =
-    typeof window !== 'undefined' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  if (prefersReduced || typeof document.startViewTransition !== 'function') {
-    updateFn();
-    return;
-  }
-
-  document.startViewTransition(() => {
-    flushSync(updateFn);
-  });
-}
-
 export default function Projects({ onNavigate, initialEdge = 'start' }) {
   const initialTotalPages = Math.ceil(projects.length / 2);
   const [selectedProject, setSelectedProject] = useState(null);
@@ -138,7 +123,6 @@ export default function Projects({ onNavigate, initialEdge = 'start' }) {
   );
   const [totalPages, setTotalPages] = useState(initialTotalPages);
 
-  const sectionRef = useRef(null);
   const viewportRef = useRef(null);
   const trackRef = useRef(null);
   const progressRef = useRef(null);
@@ -147,6 +131,7 @@ export default function Projects({ onNavigate, initialEdge = 'start' }) {
   const dialogRef = useRef(null);
   const pressedBackdropRef = useRef(false);
   const selectedProjectRef = useRef(null);
+  const galleryRequestTokenRef = useRef(0);
   const onNavigateRef = useRef(onNavigate);
   const targetScrollLeftRef = useRef(null);
   const lerpFrameRef = useRef(0);
@@ -202,10 +187,9 @@ export default function Projects({ onNavigate, initialEdge = 'start' }) {
   }, [initialEdge]);
 
   useEffect(() => {
-    const section = sectionRef.current;
     const viewport = viewportRef.current;
     const track = trackRef.current;
-    if (!section || !viewport || !track) return undefined;
+    if (!viewport || !track) return undefined;
 
     let syncFrameId = 0;
 
@@ -308,9 +292,16 @@ export default function Projects({ onNavigate, initialEdge = 'start' }) {
       });
     };
 
-    const handleSectionWheel = (event) => {
+    const handleWindowWheel = (event) => {
       if (!window.matchMedia('(min-width: 1024px)').matches) return;
-      if (selectedProjectRef.current !== null || dialogRef.current?.open) return;
+      if (
+        selectedProjectRef.current !== null ||
+        dialogRef.current?.open ||
+        document.querySelector('dialog[open]') ||
+        document.getElementById('mobile-nav')
+      ) {
+        return;
+      }
       if (document.documentElement.dataset.transitionDir) {
         event.preventDefault();
         return;
@@ -330,7 +321,10 @@ export default function Projects({ onNavigate, initialEdge = 'start' }) {
         document.documentElement.scrollHeight > window.innerHeight + 16;
       const isOverViewport =
         event.target instanceof Node && viewport.contains(event.target);
-      if (hasVerticalOverflow && !isOverViewport) {
+      const isOverNavbar =
+        event.target instanceof Element &&
+        Boolean(event.target.closest('.floating-nav-wrap'));
+      if (hasVerticalOverflow && !isOverViewport && !isOverNavbar) {
         const atTop = window.scrollY <= 2;
         const atBottom =
           window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
@@ -448,7 +442,7 @@ export default function Projects({ onNavigate, initialEdge = 'start' }) {
     viewport.addEventListener('scroll', scheduleSync, { passive: true });
     viewport.addEventListener('pointerdown', stopWheelLerp, { passive: true });
     viewport.addEventListener('touchstart', stopWheelLerp, { passive: true });
-    section.addEventListener('wheel', handleSectionWheel, { passive: false });
+    window.addEventListener('wheel', handleWindowWheel, { passive: false });
     window.addEventListener('resize', scheduleSync);
 
     return () => {
@@ -461,12 +455,13 @@ export default function Projects({ onNavigate, initialEdge = 'start' }) {
       viewport.removeEventListener('scroll', scheduleSync);
       viewport.removeEventListener('pointerdown', stopWheelLerp);
       viewport.removeEventListener('touchstart', stopWheelLerp);
-      section.removeEventListener('wheel', handleSectionWheel);
+      window.removeEventListener('wheel', handleWindowWheel);
       window.removeEventListener('resize', scheduleSync);
     };
   }, []);
 
   useEffect(() => {
+    galleryRequestTokenRef.current += 1;
     selectedProjectRef.current = selectedProject;
     if (selectedProject) {
       targetScrollLeftRef.current = null;
@@ -474,6 +469,10 @@ export default function Projects({ onNavigate, initialEdge = 'start' }) {
         window.cancelAnimationFrame(lerpFrameRef.current);
         lerpFrameRef.current = 0;
       }
+      selectedProject.images.forEach((item) => {
+        const preload = new Image();
+        preload.src = item.src;
+      });
     }
 
     const dialog = dialogRef.current;
@@ -559,6 +558,7 @@ export default function Projects({ onNavigate, initialEdge = 'start' }) {
   }
 
   function closeProjectModal() {
+    galleryRequestTokenRef.current += 1;
     const dialog = dialogRef.current;
     if (dialog && dialog.open) {
       dialog.close();
@@ -572,6 +572,7 @@ export default function Projects({ onNavigate, initialEdge = 'start' }) {
   }
 
   function handleDialogClose() {
+    galleryRequestTokenRef.current += 1;
     pressedBackdropRef.current = false;
     if (!dialogRef.current?.open) {
       setSelectedProject(null);
@@ -592,9 +593,30 @@ export default function Projects({ onNavigate, initialEdge = 'start' }) {
     }
   }
 
-  function handleGallerySelect(index) {
-    if (index === activeImageIdx) return;
-    runViewTransition(() => setActiveImageIdx(index));
+  async function handleGallerySelect(index) {
+    if (!selectedProject || index === activeImageIdx) return;
+    const targetImage = selectedProject.images[index];
+    if (!targetImage) return;
+
+    const requestToken = galleryRequestTokenRef.current + 1;
+    galleryRequestTokenRef.current = requestToken;
+
+    if (!failedSrcs[targetImage.src]) {
+      const img = new Image();
+      img.src = targetImage.src;
+      await img.decode().catch(() => {});
+    }
+
+    if (
+      galleryRequestTokenRef.current !== requestToken ||
+      !dialogRef.current?.open
+    ) {
+      return;
+    }
+
+    runScopedViewTransition('modal-gallery', () => {
+      setActiveImageIdx(index);
+    });
   }
 
   function markImageFailed(src) {
@@ -606,22 +628,27 @@ export default function Projects({ onNavigate, initialEdge = 'start' }) {
     : null;
 
   return (
-    <section ref={sectionRef} id="proyek" className="section page-view projects-view">
+    <section id="proyek" className="section page-view projects-view">
       <div className="container">
         {/* Heading Block: Two-Tone Headline */}
         <div className="section-heading">
           <h1 className="section-headline">
-            Karya Web &amp;{' '}
-            <span className="headline-accent">Eksperimen 3D</span>
+            <span className="sr-only">Karya Web &amp; Eksperimen 3D</span>
+            <span aria-hidden="true">
+              {renderStaggerWords('Karya Web &', 0)}{' '}
+              <span className="headline-accent marker-highlight">
+                {renderStaggerWords('Eksperimen 3D', 3)}
+              </span>
+            </span>
           </h1>
 
-          <p className="section-intro">
+          <p className="section-intro page-stagger" style={{ '--step': 0 }}>
             Enam proyek pilihan dari ruang kerja kolaboratif hingga simulasi 3D di browser. Pilih Lihat Detail untuk meninjau galeri antarmuka dan arsitektur tiap proyek.
           </p>
         </div>
 
         {/* Toolbar Navigasi & Indikator Progres */}
-        <div className="projects-toolbar">
+        <div className="projects-toolbar page-stagger" style={{ '--step': 1 }}>
           <div className="projects-status">
             <p className="projects-position tabular-nums" aria-live="polite">
               <span className="sr-only">Halaman </span>
@@ -668,7 +695,8 @@ export default function Projects({ onNavigate, initialEdge = 'start' }) {
         {/* Horizontal Scroll Strip 6 Kartu Proyek (Array of Objects + .map() dengan key unik) */}
         <div
           ref={viewportRef}
-          className="projects-viewport"
+          className="projects-viewport page-stagger"
+          style={{ '--step': 2 }}
           role="region"
           aria-label="Daftar proyek dapat digeser ke samping"
           tabIndex={0}
@@ -757,7 +785,7 @@ export default function Projects({ onNavigate, initialEdge = 'start' }) {
           </div>
         </div>
 
-        <nav className="page-footer-nav" aria-label="Navigasi antar halaman">
+        <nav className="page-footer-nav page-stagger" style={{ '--step': 3 }} aria-label="Navigasi antar halaman">
           <a
             href="#tentang"
             className="page-nav-link page-nav-prev"

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
+import { renderStaggerWords, runScopedViewTransition } from './motionUtils';
 
 const bioParagraphs = [
   {
@@ -9,7 +9,7 @@ const bioParagraphs = [
   },
   {
     id: 'focus',
-    text: 'Ketertarikan saya di pengembangan web berawal dari kebiasaan menerjemahkan rancangan UI/UX di Figma menjadi aplikasi browser yang bisa langsung dipakai—mulai dari ruang kerja kolaboratif, manajemen tugas multi-tampilan, hingga simulasi 3D interaktif.',
+    text: 'Ketertarikan saya di pengembangan web berawal dari kebiasaan menerjemahkan rancangan UI/UX di Figma menjadi aplikasi browser yang bisa langsung dipakai mulai dari ruang kerja kolaboratif, manajemen tugas multi-tampilan, hingga simulasi 3D interaktif.',
     lead: false,
   },
   {
@@ -52,21 +52,6 @@ const skills = [
   { name: 'Git', category: 'Desain & Tools' },
 ];
 
-function runViewTransition(updateFn) {
-  const prefersReduced =
-    typeof window !== 'undefined' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  if (prefersReduced || typeof document.startViewTransition !== 'function') {
-    updateFn();
-    return;
-  }
-
-  document.startViewTransition(() => {
-    flushSync(updateFn);
-  });
-}
-
 export default function About({ onNavigate }) {
   const [activeCategory, setActiveCategory] = useState('Semua');
   const allChipRef = useRef(null);
@@ -78,12 +63,15 @@ export default function About({ onNavigate }) {
 
   function handleCategorySelect(category) {
     if (category === activeCategory) return;
-    runViewTransition(() => setActiveCategory(category));
+    runScopedViewTransition('skills', () => setActiveCategory(category));
   }
 
   function handleResetCategory() {
-    runViewTransition(() => setActiveCategory('Semua'));
-    allChipRef.current?.focus();
+    runScopedViewTransition(
+      'skills',
+      () => setActiveCategory('Semua'),
+      () => allChipRef.current?.focus()
+    );
   }
 
   return (
@@ -92,18 +80,23 @@ export default function About({ onNavigate }) {
         {/* Heading Block: Two-Tone Headline */}
         <div className="section-heading">
           <h1 className="section-headline">
-            Membangun Web dengan{' '}
-            <span className="headline-accent">Fokus Antarmuka</span>
+            <span className="sr-only">Membangun Web dengan Fokus Antarmuka</span>
+            <span aria-hidden="true">
+              {renderStaggerWords('Membangun Web dengan', 0)}{' '}
+              <span className="headline-accent marker-highlight">
+                {renderStaggerWords('Fokus Antarmuka', 3)}
+              </span>
+            </span>
           </h1>
 
-          <p className="section-intro">
+          <p className="section-intro page-stagger" style={{ '--step': 0 }}>
             Menjembatani rancangan desain di Figma dengan kode front-end yang responsif dan siap dijalankan langsung di browser.
           </p>
         </div>
 
         {/* Dua Kolom: Kiri Bio + Pendidikan, Kanan Tray Card Skills */}
         <div className="about-grid">
-          <div className="about-bio-col">
+          <div className="about-bio-col page-stagger" style={{ '--step': 1 }}>
             <div className="bio-paragraphs">
               {bioParagraphs.map((item) => (
                 <p
@@ -127,7 +120,7 @@ export default function About({ onNavigate }) {
             </div>
           </div>
 
-          <div className="about-skills-col">
+          <div className="about-skills-col page-stagger" style={{ '--step': 2 }}>
             <div className="card-tray">
               <div className="card card-wash skills-card">
                 <div className="skills-header">
@@ -193,7 +186,7 @@ export default function About({ onNavigate }) {
           </div>
         </div>
 
-        <nav className="page-footer-nav" aria-label="Navigasi antar halaman">
+        <nav className="page-footer-nav page-stagger" style={{ '--step': 3 }} aria-label="Navigasi antar halaman">
           <a
             href="#home"
             className="page-nav-link page-nav-prev"

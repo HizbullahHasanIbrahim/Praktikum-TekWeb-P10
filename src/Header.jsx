@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { renderStaggerWords } from './motionUtils';
 
 const profile = {
   brand: 'HHI',
@@ -21,14 +22,16 @@ const navLinks = [
   { id: 'proyek', label: 'Proyek', href: '#proyek' },
 ];
 
-export default function Header({ activePage, onNavigate }) {
+export default function Header({ activePage, onNavigate, mainRef }) {
   const [imgError, setImgError] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(
     () => typeof window !== 'undefined' && window.scrollY > 8
   );
   const menuButtonRef = useRef(null);
+  const navWrapRef = useRef(null);
 
+  const firstNameWords = profile.firstName.split(' ');
   const fullName = `${profile.firstName} ${profile.lastName}`;
   const hasPhoto = Boolean(profile.photoUrl) && !imgError;
   const isGlassNav = activePage !== 'home' || isScrolled;
@@ -70,9 +73,17 @@ export default function Header({ activePage, onNavigate }) {
       }
     };
 
+    const handlePointerDownOutside = (event) => {
+      if (navWrapRef.current && !navWrapRef.current.contains(event.target)) {
+        setMenuOpen(false);
+      }
+    };
+
     window.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('pointerdown', handlePointerDownOutside);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('pointerdown', handlePointerDownOutside);
     };
   }, [menuOpen]);
 
@@ -90,14 +101,14 @@ export default function Header({ activePage, onNavigate }) {
 
   return (
     <>
-      <a
-        href={activePage === 'home' ? '#home' : '#main-content'}
-        className="skip-link"
-      >
+      <a href="#main-content" className="skip-link">
         Lewati ke konten utama
       </a>
 
-      <div className={`floating-nav-wrap ${isGlassNav ? 'is-scrolled' : ''}`}>
+      <header
+        ref={navWrapRef}
+        className={`floating-nav-wrap ${isGlassNav ? 'is-scrolled' : ''}`}
+      >
         <nav className="top-nav" aria-label="Navigasi utama">
           <a
             href="#home"
@@ -181,7 +192,7 @@ export default function Header({ activePage, onNavigate }) {
             </ul>
             <a
               href="#kontak"
-              className="btn-primary-on-sky mobile-menu-cta"
+              className={`btn-primary-on-sky mobile-menu-cta ${activePage === 'kontak' ? 'is-active' : ''}`}
               aria-current={activePage === 'kontak' ? 'page' : undefined}
               onClick={(event) => handleNavClick(event, 'kontak', true)}
             >
@@ -194,105 +205,105 @@ export default function Header({ activePage, onNavigate }) {
             </a>
           </div>
         )}
-      </div>
+      </header>
 
       {activePage === 'home' && (
-        <header id="home" className="sky-header page-view" tabIndex={-1}>
-          <div className="sky-container">
-            {/* Classic Split Hero (Opsi A) */}
-            <div className="hero-split">
-              <div className="hero-copy">
-                <h1 className="hero-title hero-stagger" style={{ '--step': 0 }}>
-                  <span className="hero-title-line">{profile.firstName}</span>
-                  <span className="hero-title-line">{profile.lastName}</span>
-                </h1>
-
-                <p className="hero-tagline hero-stagger" style={{ '--step': 1 }}>
-                  {profile.tagline}
-                </p>
-
-                <div className="hero-meta hero-stagger" style={{ '--step': 1 }}>
-                  <p className="hero-affiliation">{profile.affiliation}</p>
-                  <p className="hero-location">
-                    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M8 14s4.5-4.1 4.5-7.5a4.5 4.5 0 1 0-9 0C3.5 9.9 8 14 8 14Z" />
-                      <circle cx="8" cy="6.5" r="1.5" />
-                    </svg>
-                    <span>{profile.location}</span>
-                  </p>
-                </div>
-
-                <p className="hero-summary hero-stagger" style={{ '--step': 2 }}>
-                  {profile.summary}
-                </p>
-
-                <div className="hero-actions hero-stagger" style={{ '--step': 2 }}>
-                  <a
-                    href="#proyek"
-                    className="btn-primary-on-sky"
-                    onClick={(event) => handleNavClick(event, 'proyek')}
-                  >
-                    <span>Lihat Proyek</span>
-                    <span className="btn-arrow-disc" aria-hidden="true">
-                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M3 8h10M9 4l4 4-4 4" />
-                      </svg>
+        <main
+          ref={mainRef}
+          id="main-content"
+          className="page-main page-main-home"
+          tabIndex={-1}
+        >
+          <section id="home" className="sky-header page-view">
+            <div className="sky-container">
+              {/* Classic Split Hero (Opsi A) */}
+              <div className="hero-split">
+                <div className="hero-copy">
+                  <h1 className="hero-title">
+                    <span className="sr-only">{fullName}</span>
+                    <span className="hero-title-line" aria-hidden="true">
+                      {renderStaggerWords(profile.firstName, 0)}
                     </span>
-                  </a>
+                    <span className="hero-title-line" aria-hidden="true">
+                      {renderStaggerWords(profile.lastName, firstNameWords.length)}
+                    </span>
+                  </h1>
 
-                  <a
-                    href={profile.github}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="btn-secondary"
-                  >
-                    GitHub
-                  </a>
+                  <p className="hero-tagline hero-stagger" style={{ '--step': 1 }}>
+                    {profile.tagline}
+                  </p>
+
+                  <div className="hero-meta hero-stagger" style={{ '--step': 1 }}>
+                    <p className="hero-affiliation">{profile.affiliation}</p>
+                    <p className="hero-location">
+                      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M8 14s4.5-4.1 4.5-7.5a4.5 4.5 0 1 0-9 0C3.5 9.9 8 14 8 14Z" />
+                        <circle cx="8" cy="6.5" r="1.5" />
+                      </svg>
+                      <span>{profile.location}</span>
+                    </p>
+                  </div>
+
+                  <p className="hero-summary hero-stagger" style={{ '--step': 2 }}>
+                    {profile.summary}
+                  </p>
+
+                  <div className="hero-actions hero-stagger" style={{ '--step': 2 }}>
+                    <a
+                      href="#proyek"
+                      className="btn-primary-on-sky"
+                      onClick={(event) => handleNavClick(event, 'proyek')}
+                    >
+                      <span>Lihat Proyek</span>
+                      <span className="btn-arrow-disc" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M3 8h10M9 4l4 4-4 4" />
+                        </svg>
+                      </span>
+                    </a>
+
+                    <a
+                      href={profile.github}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn-secondary"
+                    >
+                      GitHub
+                    </a>
+                  </div>
                 </div>
 
-                <a
-                  href="#tentang"
-                  className="hero-secondary-link hero-stagger"
-                  style={{ '--step': 2 }}
-                  onClick={(event) => handleNavClick(event, 'tentang')}
-                >
-                  <span>Kenali latar belakang saya</span>
-                  <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M3 8h10M9 4l4 4-4 4" />
-                  </svg>
-                </a>
-              </div>
-
-              <div className="hero-visual hero-stagger" style={{ '--step': 2 }}>
-                {/* Bingkai Kaca Foto Potret 4:5 / Placeholder Inisial (Conditional Rendering ? :) */}
-                <div className="portrait-rim">
-                  <div className="portrait-frame">
-                    {hasPhoto ? (
-                      <img
-                        src={profile.photoUrl}
-                        alt={`Foto profil ${fullName}`}
-                        width={400}
-                        height={500}
-                        fetchPriority="high"
-                        decoding="async"
-                        className="portrait-img"
-                        onError={() => setImgError(true)}
-                      />
-                    ) : (
-                      <div
-                        className="portrait-placeholder"
-                        role="img"
-                        aria-label={`Inisial profil ${fullName}`}
-                      >
-                        {profile.initials}
-                      </div>
-                    )}
+                <div className="hero-visual hero-stagger" style={{ '--step': 3 }}>
+                  {/* Bingkai Kaca Foto Potret 4:5 / Placeholder Inisial (Conditional Rendering ? :) */}
+                  <div className="portrait-rim">
+                    <div className="portrait-frame">
+                      {hasPhoto ? (
+                        <img
+                          src={profile.photoUrl}
+                          alt={`Foto profil ${fullName}`}
+                          width={400}
+                          height={500}
+                          fetchPriority="high"
+                          decoding="async"
+                          className="portrait-img"
+                          onError={() => setImgError(true)}
+                        />
+                      ) : (
+                        <div
+                          className="portrait-placeholder"
+                          role="img"
+                          aria-label={`Inisial profil ${fullName}`}
+                        >
+                          {profile.initials}
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
-          </div>
-        </header>
+          </section>
+        </main>
       )}
     </>
   );

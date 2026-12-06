@@ -4,6 +4,7 @@ import './App.css';
 import Header from './Header';
 import About from './About';
 import Projects from './Projects';
+import { renderStaggerWords } from './motionUtils';
 
 const EMAIL = 'hasanjo365@gmail.com';
 const GITHUB_URL = 'https://github.com/HizbullahHasanIbrahim';
@@ -52,7 +53,7 @@ function App() {
 
     if (!hasNavigatedRef.current) return;
 
-    const focusTarget = mainRef.current || document.getElementById('home');
+    const focusTarget = mainRef.current || document.getElementById('main-content');
     focusTarget?.focus({ preventScroll: true });
   }, [activePage]);
 
@@ -120,7 +121,7 @@ function App() {
   );
 
   useEffect(() => {
-    const handleHistoryChange = () => {
+    const handlePopState = () => {
       const nextHashPage = getPageFromHash();
       const entryEdge =
         activePageRef.current === 'kontak' && nextHashPage === 'proyek'
@@ -129,11 +130,15 @@ function App() {
       navigateTo(nextHashPage, { updateHash: false, entryEdge });
     };
 
-    window.addEventListener('popstate', handleHistoryChange);
-    window.addEventListener('hashchange', handleHistoryChange);
+    const handleHashChange = () => {
+      navigateTo(getPageFromHash(), { updateHash: false, entryEdge: 'start' });
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    window.addEventListener('hashchange', handleHashChange);
     return () => {
-      window.removeEventListener('popstate', handleHistoryChange);
-      window.removeEventListener('hashchange', handleHistoryChange);
+      window.removeEventListener('popstate', handlePopState);
+      window.removeEventListener('hashchange', handleHashChange);
     };
   }, [navigateTo]);
 
@@ -248,7 +253,7 @@ function App() {
 
   return (
     <>
-      <Header activePage={activePage} onNavigate={navigateTo} />
+      <Header activePage={activePage} onNavigate={navigateTo} mainRef={mainRef} />
 
       {activePage !== 'home' && (
         <main
@@ -266,14 +271,17 @@ function App() {
               <div className="container">
                 <div className="closing-card">
                   <h1 className="closing-headline">
-                    Mari Diskusikan Proyek Web Anda
+                    <span className="sr-only">Mari Diskusikan Proyek Web Anda</span>
+                    <span aria-hidden="true">
+                      {renderStaggerWords('Mari Diskusikan Proyek Web Anda', 0)}
+                    </span>
                   </h1>
 
-                  <p className="closing-intro">
+                  <p className="closing-intro page-stagger" style={{ '--step': 0 }}>
                     Untuk kebutuhan magang, kerja sama pengembangan front-end, atau pertanyaan teknis seputar karya di atas, silakan hubungi saya via email atau salin alamat email di bawah.
                   </p>
 
-                  <div className="closing-actions">
+                  <div className="closing-actions page-stagger" style={{ '--step': 1 }}>
                     <a href={`mailto:${EMAIL}`} className="btn-primary-on-sky">
                       <span>Kirim Email</span>
                       <span className="btn-arrow-disc" aria-hidden="true">
@@ -312,7 +320,37 @@ function App() {
                   </span>
                 </div>
 
-                <div className="footer-bar">
+                <nav className="page-footer-nav page-stagger" style={{ '--step': 2 }} aria-label="Navigasi antar halaman">
+                  <a
+                    href="#proyek"
+                    className="page-nav-link page-nav-prev"
+                    onClick={(event) => {
+                      event.preventDefault();
+                      navigateTo('proyek');
+                    }}
+                  >
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M13 8H3M7 4 3 8l4 4" />
+                    </svg>
+                    <span>Proyek</span>
+                  </a>
+
+                  <a
+                    href="#home"
+                    className="page-nav-link page-nav-next"
+                    onClick={(event) => {
+                      event.preventDefault();
+                      navigateTo('home');
+                    }}
+                  >
+                    <span>Beranda</span>
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M3 8h10M9 4l4 4-4 4" />
+                    </svg>
+                  </a>
+                </nav>
+
+                <footer className="footer-bar page-stagger" style={{ '--step': 3 }}>
                   <p className="footer-copyright">
                     &copy; 2026 Hizbullah Hasan Ibrahim
                   </p>
@@ -326,32 +364,8 @@ function App() {
                     >
                       GitHub
                     </a>
-
-                    <a
-                      href="#home"
-                      className="back-to-top"
-                      onClick={(event) => {
-                        event.preventDefault();
-                        navigateTo('home');
-                      }}
-                    >
-                      <svg
-                        width="16"
-                        height="16"
-                        viewBox="0 0 16 16"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.75"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
-                      >
-                        <path d="M13 8H3M7 4 3 8l4 4" />
-                      </svg>
-                      <span>Kembali ke Beranda</span>
-                    </a>
                   </div>
-                </div>
+                </footer>
               </div>
             </section>
           )}
