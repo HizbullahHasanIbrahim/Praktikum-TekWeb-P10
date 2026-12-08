@@ -12,6 +12,7 @@ const LIGHT_OVERRIDE_SELECTOR = [
   '.floating-nav-wrap:not(.is-scrolled) .nav-pill-link.is-active',
   '.btn-arrow-disc',
   '.btn-menu-disc',
+  '.contact-channel-icon',
 ].join(', ');
 const SKY_SURFACE_SELECTOR = [
   '.sky-header',
@@ -23,7 +24,7 @@ const SKY_SURFACE_SELECTOR = [
   '.btn-menu',
   '.icon-tile',
   '.project-thumb',
-  '.portrait-frame',
+  '.hero-portrait-fallback',
 ].join(', ');
 
 // Tuning intensitas efek ombak
@@ -594,8 +595,8 @@ export default function CursorFollower({ activePage }) {
         }
       }
 
-      // Gerakan di luar elemen interaktif hanya memercik saat sangat cepat
-      if (isInteractive || speed > 28) {
+      // Percikan hanya muncul saat gerak terasa di elemen interaktif atau swipe sangat cepat
+      if ((isInteractive && speed > 6) || speed > 28) {
         const angle = Math.atan2(dy, dx);
         const burstCount = speed > 28 ? 3 : speed > 16 ? 2 : 1;
         for (let i = 0; i < burstCount; i += 1) {

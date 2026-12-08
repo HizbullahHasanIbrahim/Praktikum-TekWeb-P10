@@ -2,25 +2,79 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import './App.css';
 import Header from './Header';
 import About from './About';
+import Skills from './Skills';
 import Projects from './Projects';
 import CursorFollower from './CursorFollower';
 import WaveCurtain from './WaveCurtain';
 import { renderStaggerWords, usePointerDepth } from './motionUtils';
-import { EMAIL, GITHUB_URL } from './profileData';
+import {
+  EMAIL,
+  GITHUB_URL,
+  GITHUB_USERNAME,
+  INSTAGRAM_HANDLE,
+  INSTAGRAM_URL,
+  WHATSAPP_DISPLAY,
+  WHATSAPP_URL,
+  profile,
+} from './profileData';
 
-const PAGE_ORDER = ['home', 'tentang', 'proyek', 'kontak'];
+const PAGE_ORDER = ['home', 'tentang', 'keahlian', 'proyek', 'kontak'];
 const PAGE_LABELS = {
   home: 'Beranda',
   tentang: 'Tentang',
+  keahlian: 'Keahlian',
   proyek: 'Proyek',
   kontak: 'Kontak',
 };
 const PAGE_TITLES = {
   home: 'Hizbullah Hasan Ibrahim — Portofolio',
   tentang: 'Tentang — Hizbullah Hasan Ibrahim',
+  keahlian: 'Keahlian — Hizbullah Hasan Ibrahim',
   proyek: 'Proyek — Hizbullah Hasan Ibrahim',
   kontak: 'Kontak — Hizbullah Hasan Ibrahim',
 };
+
+const contactChannels = [
+  {
+    id: 'whatsapp',
+    label: 'WhatsApp',
+    value: WHATSAPP_DISPLAY,
+    href: WHATSAPP_URL,
+    ariaLabel: `Hubungi via WhatsApp di ${WHATSAPP_DISPLAY}`,
+    icon: (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20.5l1.6-5.2A8.5 8.5 0 1 1 21 11.5Z" />
+        <path d="M9.4 8.8c.2-.4.4-.4.7-.4h.6c.2 0 .4.1.5.4l.7 1.6c.1.2 0 .5-.1.6l-.5.6c-.1.1-.2.3-.1.5.4.8 1.2 1.6 2 2 .2.1.4 0 .5-.1l.6-.5c.2-.2.4-.2.6-.1l1.6.7c.3.1.4.3.4.5v.6c0 .3 0 .5-.4.7-.6.4-1.6.6-2.8.1-1.5-.6-3.3-2.4-3.9-3.9-.5-1.2-.3-2.2.1-2.8Z" />
+      </svg>
+    ),
+  },
+  {
+    id: 'instagram',
+    label: 'Instagram',
+    value: INSTAGRAM_HANDLE,
+    href: INSTAGRAM_URL,
+    ariaLabel: `Kunjungi Instagram ${INSTAGRAM_HANDLE}`,
+    icon: (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect x="3" y="3" width="18" height="18" rx="5" />
+        <circle cx="12" cy="12" r="4" />
+        <circle cx="17.25" cy="6.75" r="0.85" fill="currentColor" stroke="none" />
+      </svg>
+    ),
+  },
+  {
+    id: 'github',
+    label: 'GitHub',
+    value: `@${GITHUB_USERNAME}`,
+    href: GITHUB_URL,
+    ariaLabel: `Buka profil GitHub @${GITHUB_USERNAME}`,
+    icon: (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21" />
+      </svg>
+    ),
+  },
+];
 
 // Durasi fase Wave Curtain (ms)
 const CURTAIN_COVER_MS = 420;
@@ -36,6 +90,7 @@ function getPageFromHash() {
 function App() {
   const [activePage, setActivePage] = useState(() => getPageFromHash());
   const [projectsEntryEdge, setProjectsEntryEdge] = useState('start');
+  const [aboutEntryEdge, setAboutEntryEdge] = useState('start');
   const [copyStatus, setCopyStatus] = useState('idle');
   const [curtain, setCurtain] = useState(null);
   const [enteredByWave, setEnteredByWave] = useState(false);
@@ -95,7 +150,8 @@ function App() {
           ? 'forward'
           : 'backward';
 
-      const nextEdge = targetPage === 'proyek' ? entryEdge : 'start';
+      const nextProjectsEdge = targetPage === 'proyek' ? entryEdge : 'start';
+      const nextAboutEdge = targetPage === 'tentang' ? entryEdge : 'start';
 
       activePageRef.current = targetPage;
       hasNavigatedRef.current = true;
@@ -122,7 +178,8 @@ function App() {
         setCurtain(null);
         setEnteredByWave(false);
         setEnterDirection(direction);
-        setProjectsEntryEdge(nextEdge);
+        setProjectsEntryEdge(nextProjectsEdge);
+        setAboutEntryEdge(nextAboutEdge);
         setActivePage(targetPage);
         window.scrollTo({ top: 0, behavior: 'auto' });
         return;
@@ -141,7 +198,8 @@ function App() {
       if (wasTransitioning) {
         setEnteredByWave(true);
         setEnterDirection(direction);
-        setProjectsEntryEdge(nextEdge);
+        setProjectsEntryEdge(nextProjectsEdge);
+        setAboutEntryEdge(nextAboutEdge);
         setActivePage(targetPage);
         window.scrollTo({ top: 0, behavior: 'instant' });
         setCurtain((prev) => ({
@@ -173,7 +231,8 @@ function App() {
         if (transitionTokenRef.current !== token) return;
         setEnteredByWave(true);
         setEnterDirection(direction);
-        setProjectsEntryEdge(nextEdge);
+        setProjectsEntryEdge(nextProjectsEdge);
+        setAboutEntryEdge(nextAboutEdge);
         setActivePage(targetPage);
         window.scrollTo({ top: 0, behavior: 'instant' });
         setCurtain((prev) =>
@@ -205,7 +264,8 @@ function App() {
       if (window.location.hash.toLowerCase() === '#main-content') return;
       const nextHashPage = getPageFromHash();
       const entryEdge =
-        activePageRef.current === 'kontak' && nextHashPage === 'proyek'
+        (activePageRef.current === 'kontak' && nextHashPage === 'proyek') ||
+        (activePageRef.current === 'keahlian' && nextHashPage === 'tentang')
           ? 'end'
           : 'start';
       navigateTo(nextHashPage, { updateHash: false, entryEdge });
@@ -236,7 +296,12 @@ function App() {
 
     const handlePageWheel = (event) => {
       if (!window.matchMedia('(min-width: 1024px)').matches) return;
-      if (activePageRef.current === 'proyek') return;
+      if (
+        activePageRef.current === 'proyek' ||
+        activePageRef.current === 'tentang'
+      ) {
+        return;
+      }
       if (
         document.querySelector('dialog[open]') ||
         document.getElementById('mobile-nav') ||
@@ -304,7 +369,11 @@ function App() {
         const targetPage = PAGE_ORDER[nextIdx];
         resetWheelAccumulator();
         navigateTo(targetPage, {
-          entryEdge: currentPage === 'kontak' && targetPage === 'proyek' ? 'end' : 'start',
+          entryEdge:
+            (currentPage === 'kontak' && targetPage === 'proyek') ||
+            (currentPage === 'keahlian' && targetPage === 'tentang')
+              ? 'end'
+              : 'start',
         });
       }
     };
@@ -361,7 +430,10 @@ function App() {
           className={`page-main page-main-${activePage}`}
           tabIndex={-1}
         >
-          {activePage === 'tentang' && <About onNavigate={navigateTo} />}
+          {activePage === 'tentang' && (
+            <About onNavigate={navigateTo} initialEdge={aboutEntryEdge} />
+          )}
+          {activePage === 'keahlian' && <Skills onNavigate={navigateTo} />}
           {activePage === 'proyek' && (
             <Projects onNavigate={navigateTo} initialEdge={projectsEntryEdge} />
           )}
@@ -377,7 +449,7 @@ function App() {
                   </h1>
 
                   <p className="closing-intro text-focus-reveal" style={{ '--text-step': 0 }}>
-                    Untuk kebutuhan magang, kerja sama pengembangan front-end, atau pertanyaan teknis seputar karya di atas, silakan hubungi saya via email atau salin alamat email di bawah.
+                    Untuk kebutuhan magang, kerja sama pengembangan front-end, atau diskusi seputar karya di atas, silakan kirim email atau hubungi kanal di bawah.
                   </p>
 
                   <div className="closing-actions page-stagger" style={{ '--step': 1 }}>
@@ -420,6 +492,33 @@ function App() {
                     </button>
                   </div>
 
+                  <ul className="contact-channels page-stagger" style={{ '--step': 2 }} aria-label="Kanal kontak cepat">
+                    {contactChannels.map((channel) => (
+                      <li key={channel.id} className="contact-channel-item">
+                        <a
+                          href={channel.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="contact-channel-link"
+                          aria-label={channel.ariaLabel}
+                        >
+                          <span className="contact-channel-icon" aria-hidden="true">
+                            {channel.icon}
+                          </span>
+                          <span className="contact-channel-text">
+                            <span className="contact-channel-label">{channel.label}</span>
+                            <span className="contact-channel-value">{channel.value}</span>
+                          </span>
+                          <span className="contact-channel-arrow" aria-hidden="true">
+                            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M4.5 11.5 11.5 4.5M6 4.5h5.5V10" />
+                            </svg>
+                          </span>
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+
                   <span className="sr-only" aria-live="polite">
                     {isCopied
                       ? `Alamat email ${EMAIL} disalin ke papan klip.`
@@ -429,7 +528,7 @@ function App() {
                   </span>
                 </div>
 
-                <nav className="page-footer-nav page-stagger" style={{ '--step': 2 }} aria-label="Navigasi antar halaman">
+                <nav className="page-footer-nav page-stagger" style={{ '--step': 3 }} aria-label="Navigasi antar halaman">
                   <a
                     href="#proyek"
                     className="page-nav-link page-nav-prev"
@@ -459,19 +558,15 @@ function App() {
                   </a>
                 </nav>
 
-                <footer className="footer-bar page-stagger" style={{ '--step': 3 }}>
+                <footer className="footer-bar page-stagger" style={{ '--step': 4 }}>
                   <p className="footer-copyright">
                     &copy; 2026 Hizbullah Hasan Ibrahim
                   </p>
 
                   <div className="footer-links">
-                    <a
-                      href={GITHUB_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="footer-link"
-                    >
-                      GitHub
+                    <span className="footer-meta">{profile.location}</span>
+                    <a href={`mailto:${EMAIL}`} className="footer-link">
+                      {EMAIL}
                     </a>
                   </div>
                 </footer>

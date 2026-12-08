@@ -5,6 +5,7 @@ import { profile } from './profileData';
 const navLinks = [
   { id: 'home', label: 'Beranda', href: '#home' },
   { id: 'tentang', label: 'Tentang', href: '#tentang' },
+  { id: 'keahlian', label: 'Keahlian', href: '#keahlian' },
   { id: 'proyek', label: 'Proyek', href: '#proyek' },
 ];
 
@@ -117,6 +118,7 @@ export default function Header({ activePage, onNavigate, mainRef }) {
 
   const firstNameWords = profile.firstName.split(' ');
   const fullName = `${profile.firstName} ${profile.lastName}`;
+  const displayChars = Array.from(profile.displayWord || profile.brand);
   const hasPhoto = Boolean(profile.photoUrl) && !imgError;
   const isGlassNav = activePage !== 'home' || isScrolled;
 
@@ -175,22 +177,6 @@ export default function Header({ activePage, onNavigate, mainRef }) {
     event.preventDefault();
     const target = mainRef?.current || document.getElementById('main-content');
     target?.focus();
-  }
-
-  function handlePortraitPointerMove(event) {
-    if (event.pointerType !== 'mouse' && event.pointerType !== 'pen') return;
-    const rim = event.currentTarget;
-    const rect = rim.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    const x = ((event.clientX - rect.left) / rect.width) * 100;
-    const y = ((event.clientY - rect.top) / rect.height) * 100;
-    rim.style.setProperty('--mx', `${x.toFixed(1)}%`);
-    rim.style.setProperty('--my', `${y.toFixed(1)}%`);
-  }
-
-  function handlePortraitPointerLeave(event) {
-    event.currentTarget.style.removeProperty('--mx');
-    event.currentTarget.style.removeProperty('--my');
   }
 
   function handleNavClick(event, targetId, fromMobile = false) {
@@ -329,9 +315,55 @@ export default function Header({ activePage, onNavigate, mainRef }) {
         >
           <section ref={skyHeaderRef} id="home" className="sky-header page-view">
             <div className="sky-container">
-              {/* Classic Split Hero (Opsi A) */}
-              <div className="hero-split">
-                <div className="hero-copy">
+              <div className="hero-poster">
+                {/* Lapisan 2: Tipografi Raksasa di belakang potret */}
+                <div className="hero-display-layer" aria-hidden="true">
+                  <div className="hero-display-word">
+                    {displayChars.map((char, idx) => (
+                      <span key={`${char}-${idx}`} className="word-clip">
+                        <span
+                          className="word-reveal"
+                          style={{ '--word-index': idx }}
+                        >
+                          {char}
+                        </span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Lapisan 3: Potret Transparan / Fallback Inisial HIZHI */}
+                <div className="hero-portrait-layer">
+                  <div className="hero-portrait-depth">
+                    <div className="hero-portrait-stage hero-stagger" style={{ '--step': 1 }}>
+                      {hasPhoto ? (
+                        <img
+                          src={profile.photoUrl}
+                          alt={`Foto potret ${fullName}`}
+                          width={1798}
+                          height={1350}
+                          fetchPriority="high"
+                          decoding="async"
+                          className="hero-portrait-img"
+                          onError={() => setImgError(true)}
+                        />
+                      ) : (
+                        <div
+                          className="hero-portrait-fallback"
+                          role="img"
+                          aria-label={`Inisial profil ${fullName}`}
+                        >
+                          <span className="hero-portrait-fallback-text">
+                            {profile.initials}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Lapisan 4a: Informasi Identitas (Pojok Kiri Bawah) */}
+                <div className="hero-info-left">
                   <h1 className="hero-title">
                     <span className="sr-only">{fullName}</span>
                     <span className="hero-title-line" aria-hidden="true">
@@ -342,23 +374,21 @@ export default function Header({ activePage, onNavigate, mainRef }) {
                     </span>
                   </h1>
 
-                  <p className="hero-tagline text-mask-reveal" style={{ '--text-step': 0 }}>
+                  <p className="hero-tagline text-mask-reveal" style={{ '--text-step': 1 }}>
                     {profile.tagline}
                   </p>
 
-                  <div className="hero-meta">
-                    <p className="hero-affiliation text-mask-reveal" style={{ '--text-step': 1 }}>
-                      {profile.affiliation}
-                    </p>
-                    <p className="hero-location text-mask-reveal" style={{ '--text-step': 2 }}>
-                      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        <path d="M8 14s4.5-4.1 4.5-7.5a4.5 4.5 0 1 0-9 0C3.5 9.9 8 14 8 14Z" />
-                        <circle cx="8" cy="6.5" r="1.5" />
-                      </svg>
-                      <span>{profile.location}</span>
-                    </p>
-                  </div>
+                  <p className="hero-location text-mask-reveal" style={{ '--text-step': 2 }}>
+                    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M8 14s4.5-4.1 4.5-7.5a4.5 4.5 0 1 0-9 0C3.5 9.9 8 14 8 14Z" />
+                      <circle cx="8" cy="6.5" r="1.5" />
+                    </svg>
+                    <span>{profile.location}</span>
+                  </p>
+                </div>
 
+                {/* Lapisan 4b: Ringkasan & Aksi (Pojok Kanan Bawah) */}
+                <div className="hero-info-right">
                   <p className="hero-summary text-focus-reveal" style={{ '--text-step': 2 }}>
                     {profile.summary}
                   </p>
@@ -390,52 +420,8 @@ export default function Header({ activePage, onNavigate, mainRef }) {
                     </a>
                   </div>
                 </div>
-
-                <div className="hero-visual hero-stagger" style={{ '--step': 2 }}>
-                  {/* Bingkai Kaca Foto Potret 4:5 / Placeholder Inisial (Conditional Rendering ? :) */}
-                  <div
-                    className="portrait-rim"
-                    onPointerMove={handlePortraitPointerMove}
-                    onPointerLeave={handlePortraitPointerLeave}
-                  >
-                    <div className="portrait-frame">
-                      {hasPhoto ? (
-                        <img
-                          src={profile.photoUrl}
-                          alt={`Foto profil ${fullName}`}
-                          width={400}
-                          height={500}
-                          fetchPriority="high"
-                          decoding="async"
-                          className="portrait-img"
-                          onError={() => setImgError(true)}
-                        />
-                      ) : (
-                        <div
-                          className="portrait-placeholder"
-                          role="img"
-                          aria-label={`Inisial profil ${fullName}`}
-                        >
-                          {profile.initials}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
               </div>
             </div>
-
-            <button
-              type="button"
-              className="hero-scroll-cue hero-stagger"
-              style={{ '--step': 4 }}
-              onClick={() => onNavigate('tentang')}
-            >
-              <span>Gulir untuk mengenal saya</span>
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M8 3v10M4 9l4 4 4-4" />
-              </svg>
-            </button>
           </section>
         </main>
       )}

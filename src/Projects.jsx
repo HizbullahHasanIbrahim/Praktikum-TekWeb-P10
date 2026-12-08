@@ -435,7 +435,7 @@ export default function Projects({ onNavigate, initialEdge = 'start' }) {
       }
       edgeAccRef.current += delta;
 
-      const pullProgress = Math.min(1, Math.abs(edgeAccRef.current) / 70);
+      const pullProgress = Math.min(1, Math.abs(edgeAccRef.current) / 120);
       if (atRightBound) {
         footerNextRef.current?.style.setProperty('--edge-pull', pullProgress.toFixed(3));
         footerPrevRef.current?.style.setProperty('--edge-pull', '0');
@@ -451,9 +451,9 @@ export default function Projects({ onNavigate, initialEdge = 'start' }) {
         resetEdgeAcc();
       }, 220);
 
-      if (Math.abs(edgeAccRef.current) >= 70) {
+      if (Math.abs(edgeAccRef.current) >= 120) {
         resetEdgeAcc();
-        onNavigateRef.current(atRightBound ? 'kontak' : 'tentang');
+        onNavigateRef.current(atRightBound ? 'kontak' : 'keahlian');
       }
     };
 
@@ -841,17 +841,17 @@ export default function Projects({ onNavigate, initialEdge = 'start' }) {
         <nav className="page-footer-nav page-stagger" style={{ '--step': 3 }} aria-label="Navigasi antar halaman">
           <a
             ref={footerPrevRef}
-            href="#tentang"
+            href="#keahlian"
             className="page-nav-link page-nav-prev"
             onClick={(event) => {
               event.preventDefault();
-              onNavigate('tentang');
+              onNavigate('keahlian');
             }}
           >
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M13 8H3M7 4 3 8l4 4" />
             </svg>
-            <span>Tentang</span>
+            <span>Keahlian</span>
           </a>
 
           <a
