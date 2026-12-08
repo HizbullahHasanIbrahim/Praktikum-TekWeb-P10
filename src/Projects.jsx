@@ -128,6 +128,8 @@ export default function Projects({ onNavigate, initialEdge = 'start' }) {
   const progressRef = useRef(null);
   const prevBtnRef = useRef(null);
   const nextBtnRef = useRef(null);
+  const footerPrevRef = useRef(null);
+  const footerNextRef = useRef(null);
   const dialogRef = useRef(null);
   const pressedBackdropRef = useRef(false);
   const selectedProjectRef = useRef(null);
@@ -161,6 +163,8 @@ export default function Projects({ onNavigate, initialEdge = 'start' }) {
       lerpFrameRef.current = 0;
     }
     edgeAccRef.current = 0;
+    footerPrevRef.current?.style.setProperty('--edge-pull', '0');
+    footerNextRef.current?.style.setProperty('--edge-pull', '0');
     if (edgeResetTimerRef.current) {
       window.clearTimeout(edgeResetTimerRef.current);
       edgeResetTimerRef.current = null;
@@ -195,6 +199,8 @@ export default function Projects({ onNavigate, initialEdge = 'start' }) {
 
     const resetEdgeAcc = () => {
       edgeAccRef.current = 0;
+      footerPrevRef.current?.style.setProperty('--edge-pull', '0');
+      footerNextRef.current?.style.setProperty('--edge-pull', '0');
       if (edgeResetTimerRef.current) {
         window.clearTimeout(edgeResetTimerRef.current);
         edgeResetTimerRef.current = null;
@@ -211,9 +217,9 @@ export default function Projects({ onNavigate, initialEdge = 'start' }) {
 
     const syncViewportMetrics = () => {
       const vpStyles = window.getComputedStyle(viewport);
-      const padX =
-        (Number.parseFloat(vpStyles.paddingLeft) || 0) +
-        (Number.parseFloat(vpStyles.paddingRight) || 0);
+      const padLeft = Number.parseFloat(vpStyles.paddingLeft) || 0;
+      const padRight = Number.parseFloat(vpStyles.paddingRight) || 0;
+      const padX = padLeft + padRight;
       const contentWidth = Math.max(0, viewport.clientWidth - padX);
 
       const trackStyles = window.getComputedStyle(track);
@@ -228,6 +234,18 @@ export default function Projects({ onNavigate, initialEdge = 'start' }) {
 
       const maxScroll = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
       const currentLeft = viewport.scrollLeft;
+      const prefersReducedMotion = window.matchMedia(
+        '(prefers-reduced-motion: reduce)'
+      ).matches;
+      const vpCenter = currentLeft + viewport.clientWidth * 0.5;
+      const halfSpan = Math.max(viewport.clientWidth * 0.65, 1);
+      const trackItems = Array.from(track.children);
+      const cardParallaxes = prefersReducedMotion
+        ? trackItems.map(() => 0)
+        : trackItems.map((child) => {
+            const center = padLeft + child.offsetLeft + child.offsetWidth * 0.5;
+            return Math.max(-1, Math.min(1, (center - vpCenter) / halfSpan));
+          });
       const atLeft = currentLeft <= 2;
       const atRight = maxScroll > 2 ? currentLeft >= maxScroll - 2 : true;
 
@@ -244,6 +262,13 @@ export default function Projects({ onNavigate, initialEdge = 'start' }) {
       if (progressRef.current) {
         progressRef.current.style.transform = `scaleX(${progress})`;
       }
+
+      trackItems.forEach((child, idx) => {
+        child.style.setProperty(
+          '--card-parallax',
+          prefersReducedMotion ? '0' : cardParallaxes[idx].toFixed(3)
+        );
+      });
 
       let nextPage = 1;
       if (maxScroll > 0) {
@@ -410,12 +435,20 @@ export default function Projects({ onNavigate, initialEdge = 'start' }) {
       }
       edgeAccRef.current += delta;
 
+      const pullProgress = Math.min(1, Math.abs(edgeAccRef.current) / 70);
+      if (atRightBound) {
+        footerNextRef.current?.style.setProperty('--edge-pull', pullProgress.toFixed(3));
+        footerPrevRef.current?.style.setProperty('--edge-pull', '0');
+      } else {
+        footerPrevRef.current?.style.setProperty('--edge-pull', pullProgress.toFixed(3));
+        footerNextRef.current?.style.setProperty('--edge-pull', '0');
+      }
+
       if (edgeResetTimerRef.current) {
         window.clearTimeout(edgeResetTimerRef.current);
       }
       edgeResetTimerRef.current = window.setTimeout(() => {
-        edgeAccRef.current = 0;
-        edgeResetTimerRef.current = null;
+        resetEdgeAcc();
       }, 220);
 
       if (Math.abs(edgeAccRef.current) >= 70) {
@@ -439,6 +472,9 @@ export default function Projects({ onNavigate, initialEdge = 'start' }) {
       resizeObserver.observe(track);
     }
 
+    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    motionQuery.addEventListener('change', scheduleSync);
+
     viewport.addEventListener('scroll', scheduleSync, { passive: true });
     viewport.addEventListener('pointerdown', stopWheelLerp, { passive: true });
     viewport.addEventListener('touchstart', stopWheelLerp, { passive: true });
@@ -452,6 +488,7 @@ export default function Projects({ onNavigate, initialEdge = 'start' }) {
         window.cancelAnimationFrame(syncFrameId);
       }
       resizeObserver?.disconnect();
+      motionQuery.removeEventListener('change', scheduleSync);
       viewport.removeEventListener('scroll', scheduleSync);
       viewport.removeEventListener('pointerdown', stopWheelLerp);
       viewport.removeEventListener('touchstart', stopWheelLerp);
@@ -487,6 +524,22 @@ export default function Projects({ onNavigate, initialEdge = 'start' }) {
         dialog.close();
       }
     };
+  }, [selectedProject]);
+
+  useEffect(() => {
+    if (!selectedProject) return undefined;
+
+    const handleEscape = (event) => {
+      if (event.key !== 'Escape') return;
+      const dialog = dialogRef.current;
+      if (!dialog?.open) return;
+
+      event.preventDefault();
+      dialog.close();
+    };
+
+    document.addEventListener('keydown', handleEscape);
+    return () => document.removeEventListener('keydown', handleEscape);
   }, [selectedProject]);
 
   function scrollTrack(direction) {
@@ -642,7 +695,7 @@ export default function Projects({ onNavigate, initialEdge = 'start' }) {
             </span>
           </h1>
 
-          <p className="section-intro page-stagger" style={{ '--step': 0 }}>
+          <p className="section-intro text-focus-reveal" style={{ '--text-step': 0 }}>
             Enam proyek pilihan dari ruang kerja kolaboratif hingga simulasi 3D di browser. Pilih Lihat Detail untuk meninjau galeri antarmuka dan arsitektur tiap proyek.
           </p>
         </div>
@@ -652,7 +705,7 @@ export default function Projects({ onNavigate, initialEdge = 'start' }) {
           <div className="projects-status">
             <p className="projects-position tabular-nums" aria-live="polite">
               <span className="sr-only">Halaman </span>
-              <span className="projects-position-current">{activePage}</span>
+              <span key={activePage} className="projects-position-current">{activePage}</span>
               <span className="projects-position-sep" aria-hidden="true">/</span>
               <span className="sr-only"> dari </span>
               <span>{totalPages}</span>
@@ -787,6 +840,7 @@ export default function Projects({ onNavigate, initialEdge = 'start' }) {
 
         <nav className="page-footer-nav page-stagger" style={{ '--step': 3 }} aria-label="Navigasi antar halaman">
           <a
+            ref={footerPrevRef}
             href="#tentang"
             className="page-nav-link page-nav-prev"
             onClick={(event) => {
@@ -801,6 +855,7 @@ export default function Projects({ onNavigate, initialEdge = 'start' }) {
           </a>
 
           <a
+            ref={footerNextRef}
             href="#kontak"
             className="page-nav-link page-nav-next"
             onClick={(event) => {
@@ -891,7 +946,8 @@ export default function Projects({ onNavigate, initialEdge = 'start' }) {
                         aria-pressed={isCurrent}
                         onClick={() => handleGallerySelect(index)}
                       >
-                        {img.label}
+                        {isCurrent && <span className="chip-active-pill" aria-hidden="true" />}
+                        <span className="chip-label">{img.label}</span>
                       </button>
                     );
                   })}
@@ -929,7 +985,10 @@ export default function Projects({ onNavigate, initialEdge = 'start' }) {
               >
                 <span>Buka Repository GitHub</span>
                 <span className="btn-arrow-disc" aria-hidden="true">
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                  <svg className="btn-arrow-primary" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M3 8h10M9 4l4 4-4 4" />
+                  </svg>
+                  <svg className="btn-arrow-secondary" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M3 8h10M9 4l4 4-4 4" />
                   </svg>
                 </span>

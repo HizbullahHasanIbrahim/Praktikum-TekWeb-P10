@@ -34,6 +34,13 @@ const educationList = [
 
 const skillCategories = ['Semua', 'Front-End & UI', 'Back-End & DB', 'Desain & Tools'];
 
+function toSkillVtName(name) {
+  return `skill-${name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')}`;
+}
+
 const skills = [
   { name: 'HTML5', category: 'Front-End & UI' },
   { name: 'CSS3', category: 'Front-End & UI' },
@@ -54,6 +61,7 @@ const skills = [
 
 export default function About({ onNavigate }) {
   const [activeCategory, setActiveCategory] = useState('Semua');
+  const [hasFiltered, setHasFiltered] = useState(false);
   const allChipRef = useRef(null);
 
   const filteredSkills =
@@ -63,13 +71,19 @@ export default function About({ onNavigate }) {
 
   function handleCategorySelect(category) {
     if (category === activeCategory) return;
-    runScopedViewTransition('skills', () => setActiveCategory(category));
+    runScopedViewTransition('skills', () => {
+      setHasFiltered(true);
+      setActiveCategory(category);
+    });
   }
 
   function handleResetCategory() {
     runScopedViewTransition(
       'skills',
-      () => setActiveCategory('Semua'),
+      () => {
+        setHasFiltered(true);
+        setActiveCategory('Semua');
+      },
       () => allChipRef.current?.focus()
     );
   }
@@ -89,38 +103,49 @@ export default function About({ onNavigate }) {
             </span>
           </h1>
 
-          <p className="section-intro page-stagger" style={{ '--step': 0 }}>
+          <p className="section-intro text-focus-reveal" style={{ '--text-step': 0 }}>
             Menjembatani rancangan desain di Figma dengan kode front-end yang responsif dan siap dijalankan langsung di browser.
           </p>
         </div>
 
         {/* Dua Kolom: Kiri Bio + Pendidikan, Kanan Tray Card Skills */}
         <div className="about-grid">
-          <div className="about-bio-col page-stagger" style={{ '--step': 1 }}>
+          <div className="about-bio-col">
             <div className="bio-paragraphs">
-              {bioParagraphs.map((item) => (
+              {bioParagraphs.map((item, idx) => (
                 <p
                   key={item.id}
-                  className={item.lead ? 'bio-lead' : 'bio-body'}
+                  className={`${item.lead ? 'bio-lead' : 'bio-body'} text-focus-reveal`}
+                  style={{ '--text-step': idx + 1 }}
                 >
                   {item.text}
                 </p>
               ))}
             </div>
 
-            <div className="card-tray education-tray">
+            <div className="card-tray education-tray page-stagger" style={{ '--step': 2 }}>
               <dl className="card card-wash education-card">
-                {educationList.map((edu) => (
+                {educationList.map((edu, idx) => (
                   <div key={edu.id} className="education-item">
-                    <dt className="education-label">{edu.label}</dt>
-                    <dd className="education-value">{edu.value}</dd>
+                    <dt
+                      className="education-label text-mask-reveal"
+                      style={{ '--text-step': 2 + idx }}
+                    >
+                      {edu.label}
+                    </dt>
+                    <dd
+                      className="education-value text-mask-reveal"
+                      style={{ '--text-step': 3 + idx }}
+                    >
+                      {edu.value}
+                    </dd>
                   </div>
                 ))}
               </dl>
             </div>
           </div>
 
-          <div className="about-skills-col page-stagger" style={{ '--step': 2 }}>
+          <div className="about-skills-col page-stagger" style={{ '--step': 1 }}>
             <div className="card-tray">
               <div className="card card-wash skills-card">
                 <div className="skills-header">
@@ -132,10 +157,15 @@ export default function About({ onNavigate }) {
                         <line x1="11" y1="4" x2="9" y2="16" />
                       </svg>
                     </span>
-                    <h2 className="card-title">Daftar Keahlian</h2>
+                    <h2 className="card-title text-mask-reveal" style={{ '--text-step': 2 }}>
+                      Daftar Keahlian
+                    </h2>
                   </div>
 
-                  <span className="meta-tag tabular-nums">
+                  <span
+                    className="meta-tag tabular-nums text-mask-reveal"
+                    style={{ '--text-step': 3 }}
+                  >
                     {filteredSkills.length} item
                   </span>
                 </div>
@@ -153,7 +183,8 @@ export default function About({ onNavigate }) {
                         aria-pressed={isSelected}
                         onClick={() => handleCategorySelect(category)}
                       >
-                        {category}
+                        {isSelected && <span className="chip-active-pill" aria-hidden="true" />}
+                        <span className="chip-label">{category}</span>
                       </button>
                     );
                   })}
@@ -161,8 +192,15 @@ export default function About({ onNavigate }) {
 
                 {/* Daftar Skills dengan .map() dan key unik */}
                 <ul className="skills-list">
-                  {filteredSkills.map((skill) => (
-                    <li key={skill.name} className="skill-badge">
+                  {filteredSkills.map((skill, idx) => (
+                    <li
+                      key={skill.name}
+                      className={`skill-badge ${hasFiltered ? '' : 'skill-ripple-in'}`}
+                      style={{
+                        '--vt-skill': toSkillVtName(skill.name),
+                        ...(hasFiltered ? {} : { '--badge-index': idx }),
+                      }}
+                    >
                       {skill.name}
                     </li>
                   ))}

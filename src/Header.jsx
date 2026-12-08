@@ -1,20 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
-import { renderStaggerWords } from './motionUtils';
-
-const profile = {
-  brand: 'HHI',
-  firstName: 'Hizbullah Hasan',
-  lastName: 'Ibrahim',
-  initials: 'HHI',
-  tagline: 'Front-End Web Developer',
-  affiliation: 'Mahasiswa Sistem Informasi, Universitas Ahmad Dahlan',
-  summary:
-    'Membangun aplikasi web responsif dengan React dan Next.js, mulai dari ruang kerja kolaboratif hingga antarmuka 3D langsung di browser.',
-  location: 'Yogyakarta, Indonesia',
-  photoUrl: '/fotoku/fotoku.jpeg',
-  email: 'hasanjo365@gmail.com',
-  github: 'https://github.com/HizbullahHasanIbrahim',
-};
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { renderStaggerWords, usePointerDepth } from './motionUtils';
+import { profile } from './profileData';
 
 const navLinks = [
   { id: 'home', label: 'Beranda', href: '#home' },
@@ -25,11 +11,109 @@ const navLinks = [
 export default function Header({ activePage, onNavigate, mainRef }) {
   const [imgError, setImgError] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [prevActivePage, setPrevActivePage] = useState(activePage);
   const [isScrolled, setIsScrolled] = useState(
     () => typeof window !== 'undefined' && window.scrollY > 8
   );
   const menuButtonRef = useRef(null);
   const navWrapRef = useRef(null);
+  const navPillGroupRef = useRef(null);
+  const navIndicatorRef = useRef(null);
+  const navItemRefs = useRef({});
+  const hasNavIndicatorRef = useRef(false);
+  const activePageRef = useRef(activePage);
+  const syncNavIndicatorRef = useRef(null);
+  const observedNavSizeRef = useRef(null);
+  const skyHeaderRef = useRef(null);
+  usePointerDepth(skyHeaderRef, activePage === 'home');
+
+  if (prevActivePage !== activePage) {
+    setPrevActivePage(activePage);
+    if (menuOpen) {
+      setMenuOpen(false);
+    }
+  }
+
+  const syncNavIndicator = useCallback((pageId, immediate = false) => {
+    const indicatorEl = navIndicatorRef.current;
+    if (!indicatorEl) return;
+
+    const targetLink = navItemRefs.current[pageId];
+    if (!targetLink || targetLink.offsetWidth === 0) {
+      indicatorEl.style.opacity = '0';
+      hasNavIndicatorRef.current = false;
+      return;
+    }
+
+    const nextLeft = targetLink.offsetLeft;
+    const nextWidth = targetLink.offsetWidth;
+    const shouldSnap = immediate || !hasNavIndicatorRef.current;
+
+    if (shouldSnap) {
+      indicatorEl.style.transition = 'none';
+    }
+
+    indicatorEl.style.width = `${nextWidth}px`;
+    indicatorEl.style.transform = `translate3d(${nextLeft}px, 0, 0)`;
+
+    if (shouldSnap) {
+      // Force reflow so snapping position/width does not animate from previous/hidden state
+      void indicatorEl.offsetWidth;
+      indicatorEl.style.transition = '';
+    }
+
+    indicatorEl.style.opacity = '1';
+    hasNavIndicatorRef.current = true;
+  }, []);
+
+  useLayoutEffect(() => {
+    activePageRef.current = activePage;
+    syncNavIndicatorRef.current = syncNavIndicator;
+    syncNavIndicator(activePage);
+  }, [activePage, syncNavIndicator]);
+
+  useEffect(() => {
+    const groupEl = navPillGroupRef.current;
+    if (!groupEl) return undefined;
+
+    let isMounted = true;
+
+    const handleContainerResize = () => {
+      const nextSize = {
+        width: groupEl.clientWidth,
+        height: groupEl.clientHeight,
+      };
+      const previousSize = observedNavSizeRef.current;
+      observedNavSizeRef.current = nextSize;
+
+      if (
+        previousSize &&
+        (previousSize.width !== nextSize.width ||
+          previousSize.height !== nextSize.height)
+      ) {
+        syncNavIndicatorRef.current?.(activePageRef.current, true);
+      }
+    };
+
+    const resizeObserver =
+      typeof ResizeObserver === 'function'
+        ? new ResizeObserver(handleContainerResize)
+        : null;
+
+    resizeObserver?.observe(groupEl);
+    window.addEventListener('resize', handleContainerResize);
+    document.fonts?.ready?.then(() => {
+      if (isMounted) {
+        handleContainerResize();
+      }
+    });
+
+    return () => {
+      isMounted = false;
+      resizeObserver?.disconnect();
+      window.removeEventListener('resize', handleContainerResize);
+    };
+  }, []);
 
   const firstNameWords = profile.firstName.split(' ');
   const fullName = `${profile.firstName} ${profile.lastName}`;
@@ -87,6 +171,28 @@ export default function Header({ activePage, onNavigate, mainRef }) {
     };
   }, [menuOpen]);
 
+  function handleSkipToMain(event) {
+    event.preventDefault();
+    const target = mainRef?.current || document.getElementById('main-content');
+    target?.focus();
+  }
+
+  function handlePortraitPointerMove(event) {
+    if (event.pointerType !== 'mouse' && event.pointerType !== 'pen') return;
+    const rim = event.currentTarget;
+    const rect = rim.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const x = ((event.clientX - rect.left) / rect.width) * 100;
+    const y = ((event.clientY - rect.top) / rect.height) * 100;
+    rim.style.setProperty('--mx', `${x.toFixed(1)}%`);
+    rim.style.setProperty('--my', `${y.toFixed(1)}%`);
+  }
+
+  function handlePortraitPointerLeave(event) {
+    event.currentTarget.style.removeProperty('--mx');
+    event.currentTarget.style.removeProperty('--my');
+  }
+
   function handleNavClick(event, targetId, fromMobile = false) {
     event.preventDefault();
     if (fromMobile) {
@@ -101,7 +207,7 @@ export default function Header({ activePage, onNavigate, mainRef }) {
 
   return (
     <>
-      <a href="#main-content" className="skip-link">
+      <a href="#main-content" className="skip-link" onClick={handleSkipToMain}>
         Lewati ke konten utama
       </a>
 
@@ -120,18 +226,22 @@ export default function Header({ activePage, onNavigate, mainRef }) {
             <span className="brand-text">{profile.brand}</span>
           </a>
 
-          <ul className="nav-pill-group">
+          <ul ref={navPillGroupRef} className="nav-pill-group">
+            <li ref={navIndicatorRef} className="nav-pill-indicator" aria-hidden="true" />
             {navLinks.map((item) => {
               const isCurrent = activePage === item.id;
               return (
                 <li key={item.id}>
                   <a
+                    ref={(el) => {
+                      navItemRefs.current[item.id] = el;
+                    }}
                     href={item.href}
                     className={`nav-pill-link ${isCurrent ? 'is-active' : ''}`}
                     aria-current={isCurrent ? 'page' : undefined}
                     onClick={(event) => handleNavClick(event, item.id)}
                   >
-                    {item.label}
+                    <span className="nav-pill-label">{item.label}</span>
                   </a>
                 </li>
               );
@@ -198,7 +308,10 @@ export default function Header({ activePage, onNavigate, mainRef }) {
             >
               <span>Hubungi Saya</span>
               <span className="btn-arrow-disc" aria-hidden="true">
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                <svg className="btn-arrow-primary" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M3 8h10M9 4l4 4-4 4" />
+                </svg>
+                <svg className="btn-arrow-secondary" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M3 8h10M9 4l4 4-4 4" />
                 </svg>
               </span>
@@ -214,7 +327,7 @@ export default function Header({ activePage, onNavigate, mainRef }) {
           className="page-main page-main-home"
           tabIndex={-1}
         >
-          <section id="home" className="sky-header page-view">
+          <section ref={skyHeaderRef} id="home" className="sky-header page-view">
             <div className="sky-container">
               {/* Classic Split Hero (Opsi A) */}
               <div className="hero-split">
@@ -229,13 +342,15 @@ export default function Header({ activePage, onNavigate, mainRef }) {
                     </span>
                   </h1>
 
-                  <p className="hero-tagline hero-stagger" style={{ '--step': 1 }}>
+                  <p className="hero-tagline text-mask-reveal" style={{ '--text-step': 0 }}>
                     {profile.tagline}
                   </p>
 
-                  <div className="hero-meta hero-stagger" style={{ '--step': 1 }}>
-                    <p className="hero-affiliation">{profile.affiliation}</p>
-                    <p className="hero-location">
+                  <div className="hero-meta">
+                    <p className="hero-affiliation text-mask-reveal" style={{ '--text-step': 1 }}>
+                      {profile.affiliation}
+                    </p>
+                    <p className="hero-location text-mask-reveal" style={{ '--text-step': 2 }}>
                       <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                         <path d="M8 14s4.5-4.1 4.5-7.5a4.5 4.5 0 1 0-9 0C3.5 9.9 8 14 8 14Z" />
                         <circle cx="8" cy="6.5" r="1.5" />
@@ -244,11 +359,11 @@ export default function Header({ activePage, onNavigate, mainRef }) {
                     </p>
                   </div>
 
-                  <p className="hero-summary hero-stagger" style={{ '--step': 2 }}>
+                  <p className="hero-summary text-focus-reveal" style={{ '--text-step': 2 }}>
                     {profile.summary}
                   </p>
 
-                  <div className="hero-actions hero-stagger" style={{ '--step': 2 }}>
+                  <div className="hero-actions hero-stagger" style={{ '--step': 3 }}>
                     <a
                       href="#proyek"
                       className="btn-primary-on-sky"
@@ -256,7 +371,10 @@ export default function Header({ activePage, onNavigate, mainRef }) {
                     >
                       <span>Lihat Proyek</span>
                       <span className="btn-arrow-disc" aria-hidden="true">
-                        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                        <svg className="btn-arrow-primary" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M3 8h10M9 4l4 4-4 4" />
+                        </svg>
+                        <svg className="btn-arrow-secondary" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
                           <path d="M3 8h10M9 4l4 4-4 4" />
                         </svg>
                       </span>
@@ -273,9 +391,13 @@ export default function Header({ activePage, onNavigate, mainRef }) {
                   </div>
                 </div>
 
-                <div className="hero-visual hero-stagger" style={{ '--step': 3 }}>
+                <div className="hero-visual hero-stagger" style={{ '--step': 2 }}>
                   {/* Bingkai Kaca Foto Potret 4:5 / Placeholder Inisial (Conditional Rendering ? :) */}
-                  <div className="portrait-rim">
+                  <div
+                    className="portrait-rim"
+                    onPointerMove={handlePortraitPointerMove}
+                    onPointerLeave={handlePortraitPointerLeave}
+                  >
                     <div className="portrait-frame">
                       {hasPhoto ? (
                         <img
@@ -302,6 +424,18 @@ export default function Header({ activePage, onNavigate, mainRef }) {
                 </div>
               </div>
             </div>
+
+            <button
+              type="button"
+              className="hero-scroll-cue hero-stagger"
+              style={{ '--step': 4 }}
+              onClick={() => onNavigate('tentang')}
+            >
+              <span>Gulir untuk mengenal saya</span>
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M8 3v10M4 9l4 4 4-4" />
+              </svg>
+            </button>
           </section>
         </main>
       )}

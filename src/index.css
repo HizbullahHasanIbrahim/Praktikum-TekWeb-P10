@@ -18,9 +18,17 @@
   /* Sky Panel & Kontras Gelap */
   --sky-top: #1552c8;
   --sky: #1b63d6;
-  --sky-low: #4a90ea;
+  --sky-low: #256dcc;
   --on-sky: #ffffff;
   --on-sky-variant: rgba(255, 255, 255, 0.94);
+
+  /* Token RGB untuk efek ombak pada canvas kursor */
+  --wave-primary-rgb: 18, 87, 227;
+  --wave-accent-rgb: 14, 165, 233;
+  --wave-foam-rgb: 56, 189, 248;
+  --wave-sky-primary-rgb: 255, 255, 255;
+  --wave-sky-accent-rgb: 186, 230, 253;
+  --wave-sky-foam-rgb: 224, 242, 254;
 
   --inverse-surface: #0b1220;
   --inverse-surface-hover: #1b2740;
