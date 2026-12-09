@@ -3,12 +3,9 @@ import { renderStaggerWords, runScopedViewTransition } from './motionUtils';
 import {
   GITHUB_URL,
   GITHUB_USERNAME,
-  coreSkills,
   skillCategories,
   skills,
 } from './profileData';
-
-const coreSkillSet = new Set(coreSkills);
 
 function toSkillVtName(name) {
   return `skill-${name
@@ -17,51 +14,106 @@ function toSkillVtName(name) {
     .replace(/^-|-$/g, '')}`;
 }
 
-const githubStatCards = [
-  {
-    id: 'streak',
-    title: 'GitHub Streak',
-    tag: `@${GITHUB_USERNAME}`,
-    src: `https://streak-stats.demolab.com/?user=${GITHUB_USERNAME}&background=FFFFFF&border=E2E8F0&stroke=E2E8F0&ring=1257E3&fire=1257E3&currStreakNum=0B1220&sideNums=0B1220&currStreakLabel=1257E3&sideLabels=5A6475&dates=5A6475&hide_border=true`,
-    alt: `Statistik streak kontribusi GitHub untuk ${GITHUB_USERNAME}`,
-    width: 495,
-    height: 195,
-    fallbackText: 'Statistik streak kontribusi GitHub sedang tidak dapat dimuat saat ini.',
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M10.8 2.5 5.5 11h4.2l-.5 6.5 5.3-8.5h-4.2l.5-6.5Z" />
-      </svg>
-    ),
-  },
-  {
-    id: 'top-langs',
-    title: 'Top Languages',
-    tag: 'Semua Commit',
-    src: `https://github-readme-stats.shion.dev/api/top-langs/?username=${GITHUB_USERNAME}&include_all_commits=true&count_private=true&layout=compact&bg_color=FFFFFF&title_color=0B1220&text_color=5A6475&hide_border=true`,
-    alt: `Ringkasan bahasa pemrograman teratas di GitHub untuk ${GITHUB_USERNAME}`,
-    width: 495,
-    height: 195,
-    fallbackText: 'Ringkasan bahasa pemrograman GitHub sedang tidak dapat dimuat saat ini.',
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <rect x="3" y="10" width="3.5" height="7" rx="1" />
-        <rect x="8.25" y="6" width="3.5" height="11" rx="1" />
-        <rect x="13.5" y="3" width="3.5" height="14" rx="1" />
-      </svg>
-    ),
-  },
-];
+function buildGithubWidgets(theme) {
+  const isDark = theme === 'dark';
 
-export default function Skills({ onNavigate }) {
+  const topLangsUrl = isDark
+    ? `https://github-readme-stats.shion.dev/api/top-langs/?username=${GITHUB_USERNAME}&include_all_commits=true&count_private=true&layout=compact&bg_color=111A2E&title_color=EEF2F8&text_color=9AA7BD&hide_border=true`
+    : `https://github-readme-stats.shion.dev/api/top-langs/?username=${GITHUB_USERNAME}&include_all_commits=true&count_private=true&layout=compact&bg_color=FFFFFF&title_color=0B1220&text_color=5A6475&hide_border=true`;
+
+  const overviewUrl = isDark
+    ? `https://github-readme-stats.shion.dev/api?username=${GITHUB_USERNAME}&show_icons=true&include_all_commits=true&count_private=true&hide_border=true&bg_color=111A2E&title_color=EEF2F8&text_color=9AA7BD&icon_color=60A5FA&ring_color=60A5FA`
+    : `https://github-readme-stats.shion.dev/api?username=${GITHUB_USERNAME}&show_icons=true&include_all_commits=true&count_private=true&hide_border=true&bg_color=FFFFFF&title_color=0B1220&text_color=5A6475&icon_color=1257E3&ring_color=1257E3`;
+
+  const streakUrl = isDark
+    ? `https://streak-stats.demolab.com/?user=${GITHUB_USERNAME}&background=111A2E&border=243452&stroke=243452&ring=60A5FA&fire=60A5FA&currStreakNum=EEF2F8&sideNums=EEF2F8&currStreakLabel=60A5FA&sideLabels=9AA7BD&dates=9AA7BD&hide_border=true`
+    : `https://streak-stats.demolab.com/?user=${GITHUB_USERNAME}&background=FFFFFF&border=E2E8F0&stroke=E2E8F0&ring=1257E3&fire=1257E3&currStreakNum=0B1220&sideNums=0B1220&currStreakLabel=1257E3&sideLabels=5A6475&dates=5A6475&hide_border=true`;
+
+  const activityUrl = isDark
+    ? `https://raw.githubusercontent.com/${GITHUB_USERNAME}/${GITHUB_USERNAME}/output/github-contribution-grid-snake-dark.svg`
+    : `https://raw.githubusercontent.com/${GITHUB_USERNAME}/${GITHUB_USERNAME}/output/github-contribution-grid-snake.svg`;
+
+  return [
+    {
+      id: 'top-langs',
+      bentoClass: 'bento-langs',
+      mediaClass: 'stat-media-compact',
+      step: 1,
+      title: 'Bahasa Utama',
+      tag: 'Top Languages',
+      alt: `Distribusi bahasa pemrograman teratas ${GITHUB_USERNAME} di GitHub`,
+      url: topLangsUrl,
+      icon: (
+        <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M10 2a8 8 0 1 0 8 8h-8V2Z" />
+          <path d="M12.5 2.4A8 8 0 0 1 17.6 7.5H12.5V2.4Z" />
+        </svg>
+      ),
+    },
+    {
+      id: 'overview',
+      bentoClass: 'bento-overview',
+      mediaClass: 'stat-media-standard',
+      step: 2,
+      title: 'Ringkasan GitHub',
+      tag: 'Overview',
+      alt: `Statistik ringkasan kontribusi dan bintang GitHub ${GITHUB_USERNAME}`,
+      url: overviewUrl,
+      icon: (
+        <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M3 16h14" />
+          <path d="M5 16V9" />
+          <path d="M10 16V5" />
+          <path d="M15 16v-4" />
+        </svg>
+      ),
+    },
+    {
+      id: 'streak',
+      bentoClass: 'bento-streak',
+      mediaClass: 'stat-media-standard',
+      step: 2,
+      title: 'Konsistensi Commit',
+      tag: 'Streak',
+      alt: `Grafik streak kontribusi GitHub ${GITHUB_USERNAME}`,
+      url: streakUrl,
+      icon: (
+        <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M10.5 2.5c.4 3-2.5 4.4-2.5 7 0 1.4 1 2.5 2.4 2.5 1.8 0 3.1-1.6 3.1-3.6 1.5 1.3 2.5 3.1 2.5 5.1A6 6 0 1 1 4 13.5c0-3.1 2.3-6 4.4-8.2.7-.7 1.4-1.7 2.1-2.8Z" />
+        </svg>
+      ),
+    },
+    {
+      id: 'activity',
+      bentoClass: 'bento-activity',
+      mediaClass: 'stat-media-wide',
+      step: 3,
+      title: 'Grafik Kontribusi',
+      tag: 'Contribution Grid',
+      alt: `Animasi grid kontribusi GitHub ${GITHUB_USERNAME}`,
+      url: activityUrl,
+      icon: (
+        <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+          <polyline points="2.5 14 7 9.5 10.5 12.5 17.5 5.5" />
+          <polyline points="13 5.5 17.5 5.5 17.5 10" />
+        </svg>
+      ),
+    },
+  ];
+}
+
+export default function Skills({ onNavigate, theme = 'light' }) {
   const [activeCategory, setActiveCategory] = useState('Semua');
   const [hasFiltered, setHasFiltered] = useState(false);
-  const [failedStats, setFailedStats] = useState({});
+  const [failedUrls, setFailedUrls] = useState({});
   const allChipRef = useRef(null);
 
   const filteredSkills =
     activeCategory === 'Semua'
       ? skills
       : skills.filter((skill) => skill.category === activeCategory);
+
+  const githubWidgets = buildGithubWidgets(theme);
 
   function handleCategorySelect(category) {
     if (category === activeCategory) return;
@@ -82,14 +134,13 @@ export default function Skills({ onNavigate }) {
     );
   }
 
-  function markStatFailed(statId) {
-    setFailedStats((prev) => (prev[statId] ? prev : { ...prev, [statId]: true }));
+  function markWidgetFailed(url) {
+    setFailedUrls((prev) => (prev[url] ? prev : { ...prev, [url]: true }));
   }
 
   return (
     <section id="keahlian" className="section page-view skills-view">
       <div className="container">
-        {/* Heading Block: Two-Tone Headline */}
         <div className="section-heading">
           <h1 className="section-headline">
             <span className="sr-only">Keahlian Teknis &amp; Aktivitas Kode</span>
@@ -101,12 +152,15 @@ export default function Skills({ onNavigate }) {
             </span>
           </h1>
 
-          
+          <p className="section-intro text-focus-reveal" style={{ '--text-step': 0 }}>
+            Perangkat front-end, back-end, dan rekam jejak kontribusi GitHub yang terus diperbarui.
+          </p>
         </div>
 
-        <div className="skills-stack">
-          {/* Bagian 1: Kartu Keahlian Interaktif */}
-          <div className="card-tray page-stagger" style={{ '--step': 1 }}>
+        {/* Bento Grid 12 Kolom: Daftar Keahlian + 4 Widget GitHub */}
+        <div className="skills-bento">
+          {/* Slot 1: Daftar Keahlian Interaktif (span 7) */}
+          <div className="card-tray bento-skills page-stagger" style={{ '--step': 1 }}>
             <div className="card card-wash skills-card">
               <div className="skills-header">
                 <div className="skills-title-group">
@@ -125,7 +179,6 @@ export default function Skills({ onNavigate }) {
                 </span>
               </div>
 
-              {/* Filter Chips Kategori */}
               <div className="chip-tray" role="group" aria-label="Filter kategori keahlian">
                 {skillCategories.map((category) => {
                   const isSelected = activeCategory === category;
@@ -145,12 +198,11 @@ export default function Skills({ onNavigate }) {
                 })}
               </div>
 
-              {/* Daftar Skills dengan .map() dan key unik */}
               <ul className="skills-list">
                 {filteredSkills.map((skill, idx) => (
                   <li
                     key={skill.name}
-                    className={`skill-badge ${coreSkillSet.has(skill.name) ? 'is-core' : ''} ${hasFiltered ? '' : 'skill-ripple-in'}`.trim()}
+                    className={`skill-badge ${hasFiltered ? '' : 'skill-ripple-in'}`}
                     style={{
                       '--vt-skill': toSkillVtName(skill.name),
                       ...(hasFiltered ? {} : { '--badge-index': idx }),
@@ -161,7 +213,7 @@ export default function Skills({ onNavigate }) {
                 ))}
               </ul>
 
-              {activeCategory !== 'Semua' ? (
+              {activeCategory !== 'Semua' && (
                 <div className="skills-filter-note">
                   <span>Menampilkan kategori {activeCategory}.</span>
                   <button
@@ -172,72 +224,70 @@ export default function Skills({ onNavigate }) {
                     Tampilkan semua
                   </button>
                 </div>
-              ) : (
-                <div className="skills-filter-note">
-                  <span>Fokus inti termasuk {coreSkills.join(', ')}.</span>
-                </div>
               )}
             </div>
           </div>
 
-          {/* Bagian 2: Kartu Statistik GitHub (CSS Grid 2 Kolom) */}
-          <div className="github-stats-grid page-stagger" style={{ '--step': 2 }}>
-            {githubStatCards.map((stat) => {
-              const hasFailed = Boolean(failedStats[stat.id]);
-              return (
-                <div key={stat.id} className="card-tray">
-                  <article className="card card-wash stat-card">
-                    <div className="stat-card-header">
-                      <div className="skills-title-group">
-                        <span className="icon-tile" aria-hidden="true">
-                          {stat.icon}
-                        </span>
-                        <h2 className="card-title">{stat.title}</h2>
+          {/* Slot 2–5: Top Languages, Overview Stats, Streak, & Activity Graph */}
+          {githubWidgets.map((widget) => {
+            const isFailed = Boolean(failedUrls[widget.url]);
+            return (
+              <div
+                key={widget.id}
+                className={`card-tray ${widget.bentoClass} page-stagger`}
+                style={{ '--step': widget.step }}
+              >
+                <article className="card card-wash stat-card">
+                  <div className="stat-card-header">
+                    <div className="skills-title-group">
+                      <span className="icon-tile" aria-hidden="true">
+                        {widget.icon}
+                      </span>
+                      <h2 className="card-title">{widget.title}</h2>
+                    </div>
+
+                    <span className="meta-tag">{widget.tag}</span>
+                  </div>
+
+                  <div className={`stat-media ${widget.mediaClass}`}>
+                    {!isFailed ? (
+                      <img
+                        key={widget.url}
+                        src={widget.url}
+                        alt={widget.alt}
+                        decoding="async"
+                        className="stat-img"
+                        onError={() => markWidgetFailed(widget.url)}
+                      />
+                    ) : (
+                      <div className="stat-fallback">
+                        <p className="stat-fallback-text">
+                          Widget {widget.title.toLowerCase()} sedang tidak dapat dimuat dari layanan eksternal.
+                        </p>
+                        <a
+                          href={GITHUB_URL}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="btn-secondary stat-fallback-link"
+                        >
+                          Buka GitHub @{GITHUB_USERNAME}
+                        </a>
                       </div>
-
-                      <span className="meta-tag">{stat.tag}</span>
-                    </div>
-
-                    <div className="stat-media">
-                      {!hasFailed ? (
-                        <img
-                          src={stat.src}
-                          alt={stat.alt}
-                          width={stat.width}
-                          height={stat.height}
-                          loading="lazy"
-                          decoding="async"
-                          className="stat-img"
-                          onError={() => markStatFailed(stat.id)}
-                        />
-                      ) : (
-                        <div className="stat-fallback" role="status">
-                          <p className="stat-fallback-text">{stat.fallbackText}</p>
-                          <a
-                            href={GITHUB_URL}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="btn-secondary stat-fallback-link"
-                          >
-                            Buka Profil GitHub
-                          </a>
-                        </div>
-                      )}
-                    </div>
-                  </article>
-                </div>
-              );
-            })}
-          </div>
+                    )}
+                  </div>
+                </article>
+              </div>
+            );
+          })}
         </div>
 
-        <nav className="page-footer-nav page-stagger" style={{ '--step': 3 }} aria-label="Navigasi antar halaman">
+        <nav className="page-footer-nav page-stagger" style={{ '--step': 4 }} aria-label="Navigasi antar halaman">
           <a
             href="#tentang"
             className="page-nav-link page-nav-prev"
             onClick={(event) => {
               event.preventDefault();
-              onNavigate('tentang');
+              onNavigate('tentang', { entryEdge: 'end' });
             }}
           >
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

@@ -1,12 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { renderStaggerWords } from './motionUtils';
 import { coreSkills } from './profileData';
 
-const STORY_STEPS = [
-  { id: 'intro', label: 'Perkenalan & pendidikan' },
-  { id: 'focus', label: 'Fokus antarmuka' },
-  { id: 'stack', label: 'Stack & keahlian inti' },
-];
+const STORY_STEP_COUNT = 3;
 
 const bioParagraphs = [
   {
@@ -39,55 +35,276 @@ const educationList = [
   },
 ];
 
-const STEP_THRESHOLD = 85;
+const MAX_PROGRESS = 2.75;
+const SCROLL_PER_STAGE = 460;
 const EDGE_THRESHOLD = 120;
-const STEP_COOLDOWN_MS = 340;
-const EDGE_BUFFER_MS = 320;
+const EDGE_BUFFER_MS = 280;
+
+function isStoryStageEligible() {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false;
+  }
+  return (
+    window.matchMedia('(min-width: 1024px)').matches &&
+    !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
+function clamp01(val) {
+  return Math.min(1, Math.max(0, val));
+}
+
+function renderStoryWords(stepKey, text) {
+  return text.split(' ').map((word, idx) => (
+    <Fragment key={`${stepKey}-${idx}-${word}`}>
+      {idx > 0 && ' '}
+      <span className="story-word">{word}</span>
+    </Fragment>
+  ));
+}
+
+function clearStoryStageStyles(steps, wordsByStep, extras) {
+  steps.forEach((stepEl) => {
+    if (!stepEl) return;
+    stepEl.style.removeProperty('opacity');
+    stepEl.style.removeProperty('transform');
+    stepEl.style.removeProperty('pointer-events');
+    stepEl.style.removeProperty('visibility');
+  });
+  wordsByStep.forEach((wordList) => {
+    wordList?.forEach((wordEl) => {
+      wordEl?.style.removeProperty('opacity');
+    });
+  });
+  extras.forEach((extraEl) => {
+    if (!extraEl) return;
+    extraEl.style.removeProperty('opacity');
+    extraEl.style.removeProperty('transform');
+  });
+}
+
+function applyStoryProgressToStage(rawProgress, steps, wordsByStep, extras) {
+  const p = Math.min(MAX_PROGRESS, Math.max(0, rawProgress));
+
+  for (let i = 0; i < STORY_STEP_COUNT; i += 1) {
+    const stepEl = steps[i];
+    let opacity;
+    let y;
+    let highlight;
+
+    if (i === 0) {
+      if (p <= 0.75) {
+        opacity = 1;
+        y = 0;
+      } else if (p < 1.0) {
+        const t = (p - 0.75) / 0.25;
+        opacity = 1 - t;
+        y = -36 * t;
+      } else {
+        opacity = 0;
+        y = -36;
+      }
+      highlight = Math.min(1, 0.1 + clamp01(p / 0.75) * 0.9);
+    } else if (i === 1) {
+      if (p <= 0.75) {
+        opacity = 0;
+        y = 36;
+      } else if (p < 1.0) {
+        const t = (p - 0.75) / 0.25;
+        opacity = t;
+        y = 36 * (1 - t);
+      } else if (p <= 1.75) {
+        opacity = 1;
+        y = 0;
+      } else if (p < 2.0) {
+        const t = (p - 1.75) / 0.25;
+        opacity = 1 - t;
+        y = -36 * t;
+      } else {
+        opacity = 0;
+        y = -36;
+      }
+      highlight =
+        p < 0.75 ? 0 : Math.min(1, 0.1 + clamp01((p - 1.0) / 0.75) * 0.9);
+    } else {
+      if (p <= 1.75) {
+        opacity = 0;
+        y = 36;
+      } else if (p < 2.0) {
+        const t = (p - 1.75) / 0.25;
+        opacity = t;
+        y = 36 * (1 - t);
+      } else {
+        opacity = 1;
+        y = 0;
+      }
+      highlight =
+        p < 1.75 ? 0 : Math.min(1, 0.1 + clamp01((p - 2.0) / 0.75) * 0.9);
+    }
+
+    if (stepEl) {
+      stepEl.style.opacity = opacity.toFixed(3);
+      stepEl.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`;
+      stepEl.style.pointerEvents = opacity > 0.5 ? 'auto' : 'none';
+      stepEl.style.visibility = opacity < 0.02 ? 'hidden' : 'visible';
+    }
+
+    const words = wordsByStep[i] || [];
+    const count = words.length;
+    const windowSpan = 3;
+    const head = highlight * (count + windowSpan - 1);
+    for (let j = 0; j < count; j += 1) {
+      const wordEl = words[j];
+      if (!wordEl) continue;
+      const ratio = clamp01((head - j) / windowSpan);
+      wordEl.style.opacity = (0.2 + ratio * 0.8).toFixed(3);
+    }
+
+    const extraEl = extras[i];
+    if (extraEl) {
+      const extraT = clamp01((highlight - 0.45) / 0.4);
+      extraEl.style.opacity = extraT.toFixed(3);
+      extraEl.style.transform = `translate3d(0, ${((1 - extraT) * 12).toFixed(2)}px, 0)`;
+    }
+  }
+
+  return p < 0.875 ? 0 : p < 1.875 ? 1 : STORY_STEP_COUNT - 1;
+}
 
 export default function About({ onNavigate, initialEdge = 'start' }) {
-  const lastStepIdx = STORY_STEPS.length - 1;
-  const initialStep = initialEdge === 'end' ? lastStepIdx : 0;
-  const [activeStep, setActiveStep] = useState(initialStep);
+  const lastStepIdx = STORY_STEP_COUNT - 1;
+  const initialProgress = initialEdge === 'end' ? MAX_PROGRESS : 0;
 
+  const stageRef = useRef(null);
   const footerPrevRef = useRef(null);
   const footerNextRef = useRef(null);
   const onNavigateRef = useRef(onNavigate);
-  const activeStepRef = useRef(initialStep);
-  const wheelAccRef = useRef(0);
-  const wheelResetTimerRef = useRef(null);
-  const stepCooldownUntilRef = useRef(0);
+
+  const stepElsRef = useRef([]);
+  const wordElsRef = useRef([[], [], []]);
+  const extraElsRef = useRef([]);
+
+  const activeStepRef = useRef(initialEdge === 'end' ? lastStepIdx : 0);
+  const targetProgressRef = useRef(initialProgress);
+  const currentProgressRef = useRef(initialProgress);
+  const lerpRafRef = useRef(0);
+  const edgeAccRef = useRef(0);
   const edgeReachedAtRef = useRef(0);
+  const edgeResetTimerRef = useRef(null);
 
   useEffect(() => {
     onNavigateRef.current = onNavigate;
   }, [onNavigate]);
 
-  useEffect(() => {
-    activeStepRef.current = activeStep;
-  }, [activeStep]);
+  const clearInlineStoryStyles = useCallback(() => {
+    clearStoryStageStyles(
+      stepElsRef.current,
+      wordElsRef.current,
+      extraElsRef.current
+    );
+  }, []);
+
+  const applyProgress = useCallback((rawProgress) => {
+    activeStepRef.current = applyStoryProgressToStage(
+      rawProgress,
+      stepElsRef.current,
+      wordElsRef.current,
+      extraElsRef.current
+    );
+  }, []);
+
+  const stopLerp = useCallback(() => {
+    if (lerpRafRef.current) {
+      window.cancelAnimationFrame(lerpRafRef.current);
+      lerpRafRef.current = 0;
+    }
+  }, []);
+
+  const startLerp = useCallback(() => {
+    if (lerpRafRef.current) return;
+
+    const tick = () => {
+      const target = targetProgressRef.current;
+      const current = currentProgressRef.current;
+      const diff = target - current;
+
+      if (Math.abs(diff) < 0.001) {
+        currentProgressRef.current = target;
+        lerpRafRef.current = 0;
+        applyProgress(target);
+        if (target <= 0.001 || target >= MAX_PROGRESS - 0.001) {
+          edgeReachedAtRef.current = performance.now();
+        }
+        return;
+      }
+
+      const next = current + diff * 0.14;
+      currentProgressRef.current = next;
+      applyProgress(next);
+      lerpRafRef.current = window.requestAnimationFrame(tick);
+    };
+
+    lerpRafRef.current = window.requestAnimationFrame(tick);
+  }, [applyProgress]);
 
   useLayoutEffect(() => {
-    const now = performance.now();
-    edgeReachedAtRef.current = now;
-    stepCooldownUntilRef.current = now + 260;
-    wheelAccRef.current = 0;
+    const stageEl = stageRef.current;
+    if (stageEl) {
+      const steps = Array.from(stageEl.querySelectorAll('.spotlight-step'));
+      stepElsRef.current = steps;
+      wordElsRef.current = steps.map((stepEl) =>
+        Array.from(stepEl.querySelectorAll('.story-word'))
+      );
+      extraElsRef.current = steps.map((stepEl) =>
+        stepEl.querySelector('.story-extra')
+      );
+    }
+
+    const startP = initialEdge === 'end' ? MAX_PROGRESS : 0;
+    const startStep = initialEdge === 'end' ? lastStepIdx : 0;
+
+    stopLerp();
+    targetProgressRef.current = startP;
+    currentProgressRef.current = startP;
+    activeStepRef.current = startStep;
+    edgeReachedAtRef.current = performance.now();
+    edgeAccRef.current = 0;
     footerPrevRef.current?.style.setProperty('--edge-pull', '0');
     footerNextRef.current?.style.setProperty('--edge-pull', '0');
-  }, [initialEdge]);
+
+    if (isStoryStageEligible()) {
+      applyProgress(startP);
+    } else {
+      clearInlineStoryStyles();
+    }
+  }, [initialEdge, lastStepIdx, applyProgress, clearInlineStoryStyles, stopLerp]);
 
   useEffect(() => {
-    const resetWheelState = () => {
-      wheelAccRef.current = 0;
+    const desktopQuery = window.matchMedia('(min-width: 1024px)');
+    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+    const resetEdgeState = () => {
+      edgeAccRef.current = 0;
       footerPrevRef.current?.style.setProperty('--edge-pull', '0');
       footerNextRef.current?.style.setProperty('--edge-pull', '0');
-      if (wheelResetTimerRef.current) {
-        window.clearTimeout(wheelResetTimerRef.current);
-        wheelResetTimerRef.current = null;
+      if (edgeResetTimerRef.current) {
+        window.clearTimeout(edgeResetTimerRef.current);
+        edgeResetTimerRef.current = null;
+      }
+    };
+
+    const handleEnvironmentChange = () => {
+      resetEdgeState();
+      if (desktopQuery.matches && !motionQuery.matches) {
+        applyProgress(currentProgressRef.current);
+      } else {
+        stopLerp();
+        clearInlineStoryStyles();
       }
     };
 
     const handleAboutWheel = (event) => {
-      if (!window.matchMedia('(min-width: 1024px)').matches) return;
+      if (!desktopQuery.matches || motionQuery.matches) return;
       if (
         document.querySelector('dialog[open]') ||
         document.getElementById('mobile-nav') ||
@@ -117,78 +334,53 @@ export default function About({ onNavigate, initialEdge = 'start' }) {
         document.documentElement.scrollHeight - 2;
 
       if ((delta > 0 && !atBottom) || (delta < 0 && !atTop)) {
-        resetWheelState();
+        resetEdgeState();
         return;
       }
 
       event.preventDefault();
 
       const now = performance.now();
-      const prefersReducedMotion = window.matchMedia(
-        '(prefers-reduced-motion: reduce)'
-      ).matches;
-      const step = activeStepRef.current;
       const goingNext = delta > 0;
-      const canStepInside =
-        !prefersReducedMotion &&
-        ((goingNext && step < lastStepIdx) || (!goingNext && step > 0));
+      const targetP = targetProgressRef.current;
+      const currentP = currentProgressRef.current;
+      const canAdvanceStory =
+        (goingNext && targetP < MAX_PROGRESS - 0.001) ||
+        (!goingNext && targetP > 0.001);
 
-      if (canStepInside) {
+      if (canAdvanceStory) {
+        resetEdgeState();
+        const nextTarget = Math.min(
+          MAX_PROGRESS,
+          Math.max(0, targetP + delta / SCROLL_PER_STAGE)
+        );
+        if (nextTarget <= 0.001 || nextTarget >= MAX_PROGRESS - 0.001) {
+          edgeReachedAtRef.current = now;
+        }
+        targetProgressRef.current = nextTarget;
+        startLerp();
+        return;
+      }
+
+      const settledAtEdge = Math.abs(currentP - targetP) < 0.03;
+      if (!settledAtEdge || now - edgeReachedAtRef.current < EDGE_BUFFER_MS) {
+        edgeAccRef.current = 0;
         footerPrevRef.current?.style.setProperty('--edge-pull', '0');
         footerNextRef.current?.style.setProperty('--edge-pull', '0');
-
-        if (now < stepCooldownUntilRef.current) {
-          wheelAccRef.current = 0;
-          return;
-        }
-
-        if (
-          wheelAccRef.current !== 0 &&
-          Math.sign(delta) !== Math.sign(wheelAccRef.current)
-        ) {
-          wheelAccRef.current = 0;
-        }
-        wheelAccRef.current += delta;
-
-        if (wheelResetTimerRef.current) {
-          window.clearTimeout(wheelResetTimerRef.current);
-        }
-        wheelResetTimerRef.current = window.setTimeout(() => {
-          resetWheelState();
-        }, 200);
-
-        if (Math.abs(wheelAccRef.current) >= STEP_THRESHOLD) {
-          const nextStep = goingNext ? step + 1 : step - 1;
-          resetWheelState();
-          activeStepRef.current = nextStep;
-          stepCooldownUntilRef.current = now + STEP_COOLDOWN_MS;
-          if (nextStep === 0 || nextStep === lastStepIdx) {
-            edgeReachedAtRef.current = now;
-          }
-          setActiveStep(nextStep);
-        }
         return;
       }
 
       if (
-        !prefersReducedMotion &&
-        now - edgeReachedAtRef.current < EDGE_BUFFER_MS
+        edgeAccRef.current !== 0 &&
+        Math.sign(delta) !== Math.sign(edgeAccRef.current)
       ) {
-        resetWheelState();
-        return;
+        edgeAccRef.current = 0;
       }
-
-      if (
-        wheelAccRef.current !== 0 &&
-        Math.sign(delta) !== Math.sign(wheelAccRef.current)
-      ) {
-        wheelAccRef.current = 0;
-      }
-      wheelAccRef.current += delta;
+      edgeAccRef.current += delta;
 
       const pullProgress = Math.min(
         1,
-        Math.abs(wheelAccRef.current) / EDGE_THRESHOLD
+        Math.abs(edgeAccRef.current) / EDGE_THRESHOLD
       );
       if (goingNext) {
         footerNextRef.current?.style.setProperty(
@@ -204,50 +396,56 @@ export default function About({ onNavigate, initialEdge = 'start' }) {
         footerNextRef.current?.style.setProperty('--edge-pull', '0');
       }
 
-      if (wheelResetTimerRef.current) {
-        window.clearTimeout(wheelResetTimerRef.current);
+      if (edgeResetTimerRef.current) {
+        window.clearTimeout(edgeResetTimerRef.current);
       }
-      wheelResetTimerRef.current = window.setTimeout(() => {
-        resetWheelState();
+      edgeResetTimerRef.current = window.setTimeout(() => {
+        resetEdgeState();
       }, 220);
 
-      if (Math.abs(wheelAccRef.current) >= EDGE_THRESHOLD) {
-        resetWheelState();
+      if (Math.abs(edgeAccRef.current) >= EDGE_THRESHOLD) {
+        resetEdgeState();
         onNavigateRef.current(goingNext ? 'keahlian' : 'home');
       }
     };
 
+    desktopQuery.addEventListener('change', handleEnvironmentChange);
+    motionQuery.addEventListener('change', handleEnvironmentChange);
     window.addEventListener('wheel', handleAboutWheel, { passive: false });
+
     return () => {
-      resetWheelState();
+      stopLerp();
+      resetEdgeState();
+      desktopQuery.removeEventListener('change', handleEnvironmentChange);
+      motionQuery.removeEventListener('change', handleEnvironmentChange);
       window.removeEventListener('wheel', handleAboutWheel);
     };
-  }, [lastStepIdx]);
+  }, [applyProgress, clearInlineStoryStyles, startLerp, stopLerp]);
 
-  function selectStep(index, now) {
-    const clamped = Math.max(0, Math.min(lastStepIdx, index));
-    activeStepRef.current = clamped;
-    stepCooldownUntilRef.current = now + 220;
-    if (clamped === 0 || clamped === lastStepIdx) {
-      edgeReachedAtRef.current = now;
+  const selectStep = useCallback(
+    (index) => {
+      const clamped = Math.max(0, Math.min(lastStepIdx, index));
+      if (!isStoryStageEligible()) return;
+
+      targetProgressRef.current = Math.min(MAX_PROGRESS, clamped + 0.75);
+      if (clamped === 0 || clamped === lastStepIdx) {
+        edgeReachedAtRef.current = performance.now();
+      }
+      startLerp();
+    },
+    [lastStepIdx, startLerp]
+  );
+
+  function handleStageKeyDown(event) {
+    if (!isStoryStageEligible()) return;
+
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      selectStep(Math.min(lastStepIdx, activeStepRef.current + 1));
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      selectStep(Math.max(0, activeStepRef.current - 1));
     }
-    setActiveStep(clamped);
-  }
-
-  function handleStepClick(event, index) {
-    if (index === activeStep) return;
-    if (
-      event.target instanceof Element &&
-      event.target.closest('a, button')
-    ) {
-      return;
-    }
-    selectStep(index, event.timeStamp);
-  }
-
-  function getStepState(index) {
-    if (index === activeStep) return 'active';
-    return index < activeStep ? 'past' : 'upcoming';
   }
 
   return (
@@ -266,51 +464,20 @@ export default function About({ onNavigate, initialEdge = 'start' }) {
         </div>
 
         <div
-          className="spotlight-controls page-stagger"
+          ref={stageRef}
+          className="about-spotlight page-stagger"
           style={{ '--step': 0 }}
-          role="group"
-          aria-label="Tahap cerita profil"
+          tabIndex={0}
+          role="region"
+          aria-label="Cerita profil interaktif. Gunakan gulir atau panah atas dan bawah untuk berpindah babak."
+          onKeyDown={handleStageKeyDown}
         >
-          <span className="spotlight-counter tabular-nums" aria-live="polite">
-            <span className="sr-only">Bagian </span>
-            <span key={activeStep} className="projects-position-current">
-              {activeStep + 1}
-            </span>
-            <span className="projects-position-sep" aria-hidden="true">
-              /
-            </span>
-            <span className="sr-only"> dari </span>
-            <span>{STORY_STEPS.length}</span>
-          </span>
-
-          <div className="spotlight-dots">
-            {STORY_STEPS.map((item, index) => {
-              const isCurrent = index === activeStep;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={`spotlight-dot ${isCurrent ? 'is-active' : ''}`}
-                  aria-label={`Bagian ${index + 1}: ${item.label}`}
-                  aria-pressed={isCurrent}
-                  onClick={(event) => selectStep(index, event.timeStamp)}
-                />
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="about-spotlight page-stagger" style={{ '--step': 1 }}>
-          <article
-            className="spotlight-step"
-            data-state={getStepState(0)}
-            onClick={(event) => handleStepClick(event, 0)}
-          >
+          <article className="spotlight-step">
             <p className="spotlight-text spotlight-lead">
-              {bioParagraphs[0].text}
+              {renderStoryWords('intro', bioParagraphs[0].text)}
             </p>
 
-            <dl className="spotlight-edu-strip">
+            <dl className="spotlight-edu-strip story-extra">
               {educationList.map((edu) => (
                 <div key={edu.id} className="spotlight-edu-item">
                   <dt className="spotlight-edu-label">{edu.label}</dt>
@@ -320,23 +487,19 @@ export default function About({ onNavigate, initialEdge = 'start' }) {
             </dl>
           </article>
 
-          <article
-            className="spotlight-step"
-            data-state={getStepState(1)}
-            onClick={(event) => handleStepClick(event, 1)}
-          >
-            <p className="spotlight-text">{bioParagraphs[1].text}</p>
+          <article className="spotlight-step">
+            <p className="spotlight-text">
+              {renderStoryWords('focus', bioParagraphs[1].text)}
+            </p>
           </article>
 
-          <article
-            className="spotlight-step"
-            data-state={getStepState(2)}
-            onClick={(event) => handleStepClick(event, 2)}
-          >
-            <p className="spotlight-text">{bioParagraphs[2].text}</p>
+          <article className="spotlight-step">
+            <p className="spotlight-text">
+              {renderStoryWords('stack', bioParagraphs[2].text)}
+            </p>
 
             <ul
-              className="skills-list spotlight-skills"
+              className="skills-list spotlight-skills story-extra"
               aria-label="Fokus keahlian inti"
             >
               {coreSkills.map((skill) => (
@@ -350,7 +513,7 @@ export default function About({ onNavigate, initialEdge = 'start' }) {
 
         <nav
           className="page-footer-nav page-stagger"
-          style={{ '--step': 2 }}
+          style={{ '--step': 1 }}
           aria-label="Navigasi antar halaman"
         >
           <a

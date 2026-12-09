@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import './App.css';
 import Header from './Header';
 import About from './About';
@@ -6,6 +7,7 @@ import Skills from './Skills';
 import Projects from './Projects';
 import CursorFollower from './CursorFollower';
 import WaveCurtain from './WaveCurtain';
+import RevealFooter from './RevealFooter';
 import { renderStaggerWords, usePointerDepth } from './motionUtils';
 import {
   EMAIL,
@@ -15,7 +17,6 @@ import {
   INSTAGRAM_URL,
   WHATSAPP_DISPLAY,
   WHATSAPP_URL,
-  profile,
 } from './profileData';
 
 const PAGE_ORDER = ['home', 'tentang', 'keahlian', 'proyek', 'kontak'];
@@ -81,6 +82,28 @@ const CURTAIN_COVER_MS = 420;
 const CURTAIN_HOLD_MS = 150;
 const CURTAIN_REVEAL_MS = 560;
 
+const THEME_STORAGE_KEY = 'hizhi-theme';
+
+function getInitialTheme() {
+  if (typeof document !== 'undefined') {
+    const attr = document.documentElement.dataset.theme;
+    if (attr === 'dark' || attr === 'light') return attr;
+  }
+  try {
+    const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === 'dark' || saved === 'light') return saved;
+  } catch {
+    // Abaikan jika storage diblokir
+  }
+  if (
+    typeof window !== 'undefined' &&
+    window.matchMedia?.('(prefers-color-scheme: dark)').matches
+  ) {
+    return 'dark';
+  }
+  return 'light';
+}
+
 function getPageFromHash() {
   if (typeof window === 'undefined') return 'home';
   const hash = window.location.hash.replace(/^#/, '').toLowerCase();
@@ -88,6 +111,7 @@ function getPageFromHash() {
 }
 
 function App() {
+  const [theme, setTheme] = useState(getInitialTheme);
   const [activePage, setActivePage] = useState(() => getPageFromHash());
   const [projectsEntryEdge, setProjectsEntryEdge] = useState('start');
   const [aboutEntryEdge, setAboutEntryEdge] = useState('start');
@@ -101,6 +125,9 @@ function App() {
   const closingCardRef = useRef(null);
   usePointerDepth(closingCardRef, activePage === 'kontak');
 
+  const themeRef = useRef(theme);
+  const themeVtTokenRef = useRef(0);
+  const themeTimerRef = useRef(null);
   const activePageRef = useRef(getPageFromHash());
   const hasNavigatedRef = useRef(false);
   const transitionTokenRef = useRef(0);
@@ -116,9 +143,60 @@ function App() {
   }, []);
 
   useEffect(() => {
+    themeRef.current = theme;
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return undefined;
+    }
+
+    const colorQuery = window.matchMedia('(prefers-color-scheme: dark)');
+
+    const handleSystemThemeChange = (event) => {
+      try {
+        const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
+        if (stored === 'dark' || stored === 'light') return;
+      } catch {
+        // lanjut gunakan preferensi sistem
+      }
+      const nextTheme = event.matches ? 'dark' : 'light';
+      document.documentElement.dataset.theme = nextTheme;
+      setTheme(nextTheme);
+    };
+
+    const handleStorageSync = (event) => {
+      if (event.key !== THEME_STORAGE_KEY) return;
+      if (event.newValue === 'dark' || event.newValue === 'light') {
+        document.documentElement.dataset.theme = event.newValue;
+        setTheme(event.newValue);
+      } else {
+        const fallback = colorQuery.matches ? 'dark' : 'light';
+        document.documentElement.dataset.theme = fallback;
+        setTheme(fallback);
+      }
+    };
+
+    colorQuery.addEventListener('change', handleSystemThemeChange);
+    window.addEventListener('storage', handleStorageSync);
+    return () => {
+      colorQuery.removeEventListener('change', handleSystemThemeChange);
+      window.removeEventListener('storage', handleStorageSync);
+    };
+  }, []);
+
+  useEffect(() => {
     return () => {
       clearWaveTimers();
       delete document.documentElement.dataset.transitionDir;
+      if (document.documentElement.dataset.vtScope === 'theme') {
+        delete document.documentElement.dataset.vtScope;
+      }
+      document.documentElement.classList.remove('is-theme-transitioning');
+      document.documentElement.style.removeProperty('--theme-x');
+      document.documentElement.style.removeProperty('--theme-y');
+      document.documentElement.style.removeProperty('--theme-r');
       document.documentElement.style.removeProperty('--page-pull');
       if (copyTimerRef.current) {
         clearTimeout(copyTimerRef.current);
@@ -126,8 +204,89 @@ function App() {
       if (wheelResetTimerRef.current) {
         clearTimeout(wheelResetTimerRef.current);
       }
+      if (themeTimerRef.current) {
+        clearTimeout(themeTimerRef.current);
+      }
     };
   }, [clearWaveTimers]);
+
+  const toggleTheme = useCallback((event) => {
+    const nextTheme = themeRef.current === 'dark' ? 'light' : 'dark';
+    themeRef.current = nextTheme;
+
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, nextTheme);
+    } catch {
+      // Abaikan jika storage diblokir
+    }
+
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const transitionAlreadyActive =
+      document.documentElement.hasAttribute('data-transition-dir') ||
+      document.documentElement.hasAttribute('data-vt-scope');
+
+    if (prefersReduced) {
+      document.documentElement.dataset.theme = nextTheme;
+      setTheme(nextTheme);
+      return;
+    }
+
+    if (
+      typeof document.startViewTransition === 'function' &&
+      !transitionAlreadyActive
+    ) {
+      const triggerEl =
+        event?.currentTarget instanceof Element ? event.currentTarget : null;
+      const rect = triggerEl?.getBoundingClientRect();
+      const x = rect ? rect.left + rect.width * 0.5 : window.innerWidth * 0.5;
+      const y = rect ? rect.top + rect.height * 0.5 : 32;
+      const r = Math.hypot(
+        Math.max(x, window.innerWidth - x),
+        Math.max(y, window.innerHeight - y)
+      );
+
+      const rootStyle = document.documentElement.style;
+      rootStyle.setProperty('--theme-x', `${x.toFixed(1)}px`);
+      rootStyle.setProperty('--theme-y', `${y.toFixed(1)}px`);
+      rootStyle.setProperty('--theme-r', `${Math.ceil(r)}px`);
+
+      const token = themeVtTokenRef.current + 1;
+      themeVtTokenRef.current = token;
+      document.documentElement.dataset.vtScope = 'theme';
+
+      const transition = document.startViewTransition(() => {
+        flushSync(() => {
+          document.documentElement.dataset.theme = nextTheme;
+          setTheme(nextTheme);
+        });
+      });
+
+      transition.finished
+        .catch(() => {})
+        .finally(() => {
+          if (themeVtTokenRef.current === token) {
+            delete document.documentElement.dataset.vtScope;
+            rootStyle.removeProperty('--theme-x');
+            rootStyle.removeProperty('--theme-y');
+            rootStyle.removeProperty('--theme-r');
+          }
+        });
+      return;
+    }
+
+    if (themeTimerRef.current) {
+      window.clearTimeout(themeTimerRef.current);
+    }
+    document.documentElement.classList.add('is-theme-transitioning');
+    document.documentElement.dataset.theme = nextTheme;
+    setTheme(nextTheme);
+    themeTimerRef.current = window.setTimeout(() => {
+      document.documentElement.classList.remove('is-theme-transitioning');
+      themeTimerRef.current = null;
+    }, 380);
+  }, []);
 
   useEffect(() => {
     activePageRef.current = activePage;
@@ -298,7 +457,8 @@ function App() {
       if (!window.matchMedia('(min-width: 1024px)').matches) return;
       if (
         activePageRef.current === 'proyek' ||
-        activePageRef.current === 'tentang'
+        (activePageRef.current === 'tentang' &&
+          !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
       ) {
         return;
       }
@@ -415,13 +575,19 @@ function App() {
       data-entered-by-wave={enteredByWave ? 'true' : 'false'}
       data-enter-dir={enterDirection}
     >
-      <CursorFollower activePage={activePage} />
+      <CursorFollower activePage={activePage} theme={theme} />
       <WaveCurtain
         curtain={curtain}
         coverMs={CURTAIN_COVER_MS}
         revealMs={CURTAIN_REVEAL_MS}
       />
-      <Header activePage={activePage} onNavigate={navigateTo} mainRef={mainRef} />
+      <Header
+        activePage={activePage}
+        onNavigate={navigateTo}
+        mainRef={mainRef}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+      />
 
       {activePage !== 'home' && (
         <main
@@ -433,145 +599,141 @@ function App() {
           {activePage === 'tentang' && (
             <About onNavigate={navigateTo} initialEdge={aboutEntryEdge} />
           )}
-          {activePage === 'keahlian' && <Skills onNavigate={navigateTo} />}
+          {activePage === 'keahlian' && (
+            <Skills onNavigate={navigateTo} theme={theme} />
+          )}
           {activePage === 'proyek' && (
             <Projects onNavigate={navigateTo} initialEdge={projectsEntryEdge} />
           )}
           {activePage === 'kontak' && (
-            <section id="kontak" className="page-view contact-view">
-              <div className="container">
-                <div ref={closingCardRef} className="closing-card">
-                  <h1 className="closing-headline">
-                    <span className="sr-only">Mari Diskusikan Proyek Web Anda</span>
-                    <span aria-hidden="true">
-                      {renderStaggerWords('Mari Diskusikan Proyek Web Anda', 0)}
-                    </span>
-                  </h1>
-
-                  <p className="closing-intro text-focus-reveal" style={{ '--text-step': 0 }}>
-                    Untuk kebutuhan magang, kerja sama pengembangan front-end, atau diskusi seputar karya di atas, silakan kirim email atau hubungi kanal di bawah.
-                  </p>
-
-                  <div className="closing-actions page-stagger" style={{ '--step': 1 }}>
-                    <a href={`mailto:${EMAIL}`} className="btn-primary-on-sky">
-                      <span>Kirim Email</span>
-                      <span className="btn-arrow-disc" aria-hidden="true">
-                        <svg className="btn-arrow-primary" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M3 8h10M9 4l4 4-4 4" />
-                        </svg>
-                        <svg className="btn-arrow-secondary" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M3 8h10M9 4l4 4-4 4" />
-                        </svg>
+            <>
+              <section id="kontak" className="page-view contact-view">
+                <div className="container">
+                  <div ref={closingCardRef} className="closing-card">
+                    <h1 className="closing-headline">
+                      <span className="sr-only">Mari Diskusikan Proyek Web Anda</span>
+                      <span aria-hidden="true">
+                        {renderStaggerWords('Mari Diskusikan Proyek Web Anda', 0)}
                       </span>
-                    </a>
+                    </h1>
 
-                    <button
-                      type="button"
-                      className={`btn-secondary btn-copy-email ${isCopied ? 'is-copied' : ''}`}
-                      onClick={handleCopyEmail}
-                    >
-                      <span className="btn-copy-icon" aria-hidden="true">
-                        {isCopied ? (
-                          <svg className="icon-check" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
+                    <p className="closing-intro text-focus-reveal" style={{ '--text-step': 0 }}>
+                      Untuk kebutuhan magang, kerja sama pengembangan front-end, atau diskusi seputar karya di atas, silakan kirim email atau hubungi kanal di bawah.
+                    </p>
+
+                    <div className="closing-actions page-stagger" style={{ '--step': 1 }}>
+                      <a href={`mailto:${EMAIL}`} className="btn-primary-on-sky">
+                        <span>Kirim Email</span>
+                        <span className="btn-arrow-disc" aria-hidden="true">
+                          <svg className="btn-arrow-primary" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M3 8h10M9 4l4 4-4 4" />
                           </svg>
-                        ) : (
-                          <svg className="icon-clipboard" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-                            <rect x="5" y="4.5" width="8" height="9.5" rx="1.5" />
-                            <path d="M11 4.5V3.5A1.5 1.5 0 0 0 9.5 2h-5A1.5 1.5 0 0 0 3 3.5v7A1.5 1.5 0 0 0 4.5 12H5" />
+                          <svg className="btn-arrow-secondary" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M3 8h10M9 4l4 4-4 4" />
                           </svg>
-                        )}
-                      </span>
-                      <span>
-                        {isCopied
-                          ? 'Email Tersalin'
-                          : isCopyError
-                            ? EMAIL
-                            : 'Salin Email'}
-                      </span>
-                    </button>
-                  </div>
+                        </span>
+                      </a>
 
-                  <ul className="contact-channels page-stagger" style={{ '--step': 2 }} aria-label="Kanal kontak cepat">
-                    {contactChannels.map((channel) => (
-                      <li key={channel.id} className="contact-channel-item">
-                        <a
-                          href={channel.href}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="contact-channel-link"
-                          aria-label={channel.ariaLabel}
-                        >
-                          <span className="contact-channel-icon" aria-hidden="true">
-                            {channel.icon}
-                          </span>
-                          <span className="contact-channel-text">
-                            <span className="contact-channel-label">{channel.label}</span>
-                            <span className="contact-channel-value">{channel.value}</span>
-                          </span>
-                          <span className="contact-channel-arrow" aria-hidden="true">
-                            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-                              <path d="M4.5 11.5 11.5 4.5M6 4.5h5.5V10" />
+                      <button
+                        type="button"
+                        className={`btn-secondary btn-copy-email ${isCopied ? 'is-copied' : ''}`}
+                        onClick={handleCopyEmail}
+                      >
+                        <span className="btn-copy-icon" aria-hidden="true">
+                          {isCopied ? (
+                            <svg className="icon-check" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
                             </svg>
-                          </span>
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
+                          ) : (
+                            <svg className="icon-clipboard" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                              <rect x="5" y="4.5" width="8" height="9.5" rx="1.5" />
+                              <path d="M11 4.5V3.5A1.5 1.5 0 0 0 9.5 2h-5A1.5 1.5 0 0 0 3 3.5v7A1.5 1.5 0 0 0 4.5 12H5" />
+                            </svg>
+                          )}
+                        </span>
+                        <span>
+                          {isCopied
+                            ? 'Email Tersalin'
+                            : isCopyError
+                              ? EMAIL
+                              : 'Salin Email'}
+                        </span>
+                      </button>
+                    </div>
 
-                  <span className="sr-only" aria-live="polite">
-                    {isCopied
-                      ? `Alamat email ${EMAIL} disalin ke papan klip.`
-                      : isCopyError
-                        ? `Penyalinan otomatis gagal. Alamat email: ${EMAIL}.`
-                        : ''}
-                  </span>
-                </div>
+                    <ul className="contact-channels page-stagger" style={{ '--step': 2 }} aria-label="Kanal kontak cepat">
+                      {contactChannels.map((channel) => (
+                        <li key={channel.id} className="contact-channel-item">
+                          <a
+                            href={channel.href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="contact-channel-link"
+                            aria-label={channel.ariaLabel}
+                          >
+                            <span className="contact-channel-icon" aria-hidden="true">
+                              {channel.icon}
+                            </span>
+                            <span className="contact-channel-text">
+                              <span className="contact-channel-label">{channel.label}</span>
+                              <span className="contact-channel-value">{channel.value}</span>
+                            </span>
+                            <span className="contact-channel-arrow" aria-hidden="true">
+                              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                                <path d="M4.5 11.5 11.5 4.5M6 4.5h5.5V10" />
+                              </svg>
+                            </span>
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
 
-                <nav className="page-footer-nav page-stagger" style={{ '--step': 3 }} aria-label="Navigasi antar halaman">
-                  <a
-                    href="#proyek"
-                    className="page-nav-link page-nav-prev"
-                    onClick={(event) => {
-                      event.preventDefault();
-                      navigateTo('proyek');
-                    }}
-                  >
-                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M13 8H3M7 4 3 8l4 4" />
-                    </svg>
-                    <span>Proyek</span>
-                  </a>
-
-                  <a
-                    href="#home"
-                    className="page-nav-link page-nav-next"
-                    onClick={(event) => {
-                      event.preventDefault();
-                      navigateTo('home');
-                    }}
-                  >
-                    <span>Beranda</span>
-                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M3 8h10M9 4l4 4-4 4" />
-                    </svg>
-                  </a>
-                </nav>
-
-                <footer className="footer-bar page-stagger" style={{ '--step': 4 }}>
-                  <p className="footer-copyright">
-                    &copy; 2026 Hizbullah Hasan Ibrahim
-                  </p>
-
-                  <div className="footer-links">
-                    <span className="footer-meta">{profile.location}</span>
-                    <a href={`mailto:${EMAIL}`} className="footer-link">
-                      {EMAIL}
-                    </a>
+                    <span className="sr-only" aria-live="polite">
+                      {isCopied
+                        ? `Alamat email ${EMAIL} disalin ke papan klip.`
+                        : isCopyError
+                          ? `Penyalinan otomatis gagal. Alamat email: ${EMAIL}.`
+                          : ''}
+                    </span>
                   </div>
-                </footer>
-              </div>
-            </section>
+
+                  <nav className="page-footer-nav page-stagger" style={{ '--step': 3 }} aria-label="Navigasi antar halaman">
+                    <a
+                      href="#proyek"
+                      className="page-nav-link page-nav-prev"
+                      onClick={(event) => {
+                        event.preventDefault();
+                        navigateTo('proyek');
+                      }}
+                    >
+                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M13 8H3M7 4 3 8l4 4" />
+                      </svg>
+                      <span>Proyek</span>
+                    </a>
+
+                    <span className="contact-reveal-hint" aria-hidden="true">
+                      Gulir ke bawah
+                    </span>
+
+                    <a
+                      href="#home"
+                      className="page-nav-link page-nav-next"
+                      onClick={(event) => {
+                        event.preventDefault();
+                        navigateTo('home');
+                      }}
+                    >
+                      <span>Beranda</span>
+                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M3 8h10M9 4l4 4-4 4" />
+                      </svg>
+                    </a>
+                  </nav>
+                </div>
+              </section>
+              <RevealFooter onNavigate={navigateTo} />
+            </>
           )}
         </main>
       )}

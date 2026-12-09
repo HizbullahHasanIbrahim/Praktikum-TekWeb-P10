@@ -17,6 +17,7 @@ const LIGHT_OVERRIDE_SELECTOR = [
 const SKY_SURFACE_SELECTOR = [
   '.sky-header',
   '.closing-card',
+  '.reveal-footer',
   '.floating-nav-wrap:not(.is-scrolled) .top-nav',
   '.btn-primary',
   '.btn-primary-on-sky',
@@ -116,10 +117,11 @@ function drawSmoothCurve(ctx, points) {
   ctx.lineTo(last.x, last.y);
 }
 
-export default function CursorFollower({ activePage }) {
+export default function CursorFollower({ activePage, theme = 'light' }) {
   const [enabled, setEnabled] = useState(getCursorEligibility);
   const canvasRef = useRef(null);
   const clearWaveRef = useRef(null);
+  const wavePaletteRef = useRef(null);
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
@@ -148,7 +150,8 @@ export default function CursorFollower({ activePage }) {
     const ctx = canvas.getContext('2d');
     if (!ctx) return undefined;
 
-    const wavePalette = readWavePalette();
+    wavePaletteRef.current = readWavePalette();
+    const getActiveWavePalette = () => wavePaletteRef.current || readWavePalette();
     let rafId = 0;
     let width = window.innerWidth;
     let height = window.innerHeight;
@@ -325,7 +328,7 @@ export default function CursorFollower({ activePage }) {
       // 1. Badan ombak cair (translucent filled ribbon)
       const head = trail[count - 1];
       const tail = trail[0];
-      const headPalette = getPalette(head.isSky, wavePalette);
+      const headPalette = getPalette(head.isSky, getActiveWavePalette());
       const fillGrad = ctx.createLinearGradient(head.x, head.y, tail.x, tail.y);
       const fillPeak = head.isSky ? 0.24 : 0.17;
       fillGrad.addColorStop(0, `rgba(${headPalette.accent}, ${fillPeak})`);
@@ -370,7 +373,7 @@ export default function CursorFollower({ activePage }) {
           const strength = Math.min(a.life, b.life);
           if (strength <= 0.015) continue;
 
-          const palette = getPalette(b.isSky, wavePalette);
+          const palette = getPalette(b.isSky, getActiveWavePalette());
           const rgb = palette[strand.tone];
           const boost = b.isInteractive ? 1.25 : 1;
 
@@ -388,7 +391,7 @@ export default function CursorFollower({ activePage }) {
       const eased = easeOutCubic(t);
       const baseRadius = r.startR + (r.endR - r.startR) * eased;
       const alpha = r.alpha * (1 - t) * (1 - t * 0.25);
-      const palette = getPalette(r.isSky, wavePalette);
+      const palette = getPalette(r.isSky, getActiveWavePalette());
       const rgb = palette[r.tone] || palette.primary;
       const wobbleAmp = r.wobble * (1 - t * 0.75);
       const steps = 44;
@@ -439,7 +442,7 @@ export default function CursorFollower({ activePage }) {
         return;
       }
 
-      const palette = getPalette(pointerIsSky, wavePalette);
+      const palette = getPalette(pointerIsSky, getActiveWavePalette());
       const steps = 40;
       const wobbleAmp = pointerIsInteractive ? 3.2 : 1.8;
 
@@ -510,7 +513,7 @@ export default function CursorFollower({ activePage }) {
         d.vx *= 0.94;
         d.vy = d.vy * 0.94 + d.gravity;
 
-        const palette = getPalette(d.isSky, wavePalette);
+        const palette = getPalette(d.isSky, getActiveWavePalette());
         const rgb = palette[d.tone] || palette.accent;
         const alpha = (1 - t) * (d.isSky ? 0.92 : 0.82);
         const radius = Math.max(0.8, d.size * (1 - t * 0.55));
@@ -746,6 +749,11 @@ export default function CursorFollower({ activePage }) {
   useEffect(() => {
     clearWaveRef.current?.();
   }, [activePage]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    wavePaletteRef.current = readWavePalette();
+  }, [enabled, theme]);
 
   if (!enabled) return null;
 

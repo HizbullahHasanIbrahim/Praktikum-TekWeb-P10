@@ -9,7 +9,13 @@ const navLinks = [
   { id: 'proyek', label: 'Proyek', href: '#proyek' },
 ];
 
-export default function Header({ activePage, onNavigate, mainRef }) {
+export default function Header({
+  activePage,
+  onNavigate,
+  mainRef,
+  theme = 'light',
+  onToggleTheme,
+}) {
   const [imgError, setImgError] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [prevActivePage, setPrevActivePage] = useState(activePage);
@@ -121,6 +127,7 @@ export default function Header({ activePage, onNavigate, mainRef }) {
   const displayChars = Array.from(profile.displayWord || profile.brand);
   const hasPhoto = Boolean(profile.photoUrl) && !imgError;
   const isGlassNav = activePage !== 'home' || isScrolled;
+  const isDark = theme === 'dark';
 
   useEffect(() => {
     const handleScroll = () => {
@@ -234,36 +241,77 @@ export default function Header({ activePage, onNavigate, mainRef }) {
             })}
           </ul>
 
-          <a
-            href="#kontak"
-            className={`btn-secondary nav-cta ${activePage === 'kontak' ? 'is-active' : ''}`}
-            aria-current={activePage === 'kontak' ? 'page' : undefined}
-            onClick={(event) => handleNavClick(event, 'kontak')}
-          >
-            Hubungi Saya
-          </a>
+          <div className="nav-end-actions">
+            <button
+              type="button"
+              className="theme-toggle-btn"
+              aria-label={isDark ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}
+              aria-pressed={isDark}
+              title={isDark ? 'Mode terang' : 'Mode gelap'}
+              onClick={onToggleTheme}
+            >
+              <span className="theme-toggle-icon" aria-hidden="true">
+                <svg
+                  className="theme-icon-sun"
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <circle cx="12" cy="12" r="4" />
+                  <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+                </svg>
+                <svg
+                  className="theme-icon-moon"
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" />
+                </svg>
+              </span>
+            </button>
 
-          <button
-            ref={menuButtonRef}
-            type="button"
-            className="btn-menu"
-            aria-expanded={menuOpen}
-            aria-controls="mobile-nav"
-            onClick={() => setMenuOpen((prev) => !prev)}
-          >
-            <span className="btn-menu-disc" aria-hidden="true">
-              {menuOpen ? (
-                <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round">
-                  <path d="M5 5l10 10M15 5L5 15" />
-                </svg>
-              ) : (
-                <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round">
-                  <path d="M4 6h12M4 10h12M4 14h12" />
-                </svg>
-              )}
-            </span>
-            <span>{menuOpen ? 'Tutup' : 'Menu'}</span>
-          </button>
+            <a
+              href="#kontak"
+              className={`btn-secondary nav-cta ${activePage === 'kontak' ? 'is-active' : ''}`}
+              aria-current={activePage === 'kontak' ? 'page' : undefined}
+              onClick={(event) => handleNavClick(event, 'kontak')}
+            >
+              Hubungi Saya
+            </a>
+
+            <button
+              ref={menuButtonRef}
+              type="button"
+              className="btn-menu"
+              aria-expanded={menuOpen}
+              aria-controls="mobile-nav"
+              onClick={() => setMenuOpen((prev) => !prev)}
+            >
+              <span className="btn-menu-disc" aria-hidden="true">
+                {menuOpen ? (
+                  <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round">
+                    <path d="M5 5l10 10M15 5L5 15" />
+                  </svg>
+                ) : (
+                  <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round">
+                    <path d="M4 6h12M4 10h12M4 14h12" />
+                  </svg>
+                )}
+              </span>
+              <span>{menuOpen ? 'Tutup' : 'Menu'}</span>
+            </button>
+          </div>
         </nav>
 
         {/* Menu Dropdown Mobile (Conditional Rendering &&) */}
