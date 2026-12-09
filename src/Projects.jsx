@@ -696,7 +696,7 @@ export default function Projects({ onNavigate, initialEdge = 'start' }) {
           </h1>
 
           <p className="section-intro text-focus-reveal" style={{ '--text-step': 0 }}>
-            Enam proyek pilihan dari ruang kerja kolaboratif hingga simulasi 3D di browser. Pilih Lihat Detail untuk meninjau galeri antarmuka dan arsitektur tiap proyek.
+            Jelajahi karya web, dari ruang kerja kolaboratif hingga simulasi 3D interaktif. Buka detail untuk melihat tampilan dan teknologi yang digunakan.
           </p>
         </div>
 

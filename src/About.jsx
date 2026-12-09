@@ -176,6 +176,8 @@ export default function About({ onNavigate, initialEdge = 'start' }) {
   const initialProgress = initialEdge === 'end' ? MAX_PROGRESS : 0;
 
   const stageRef = useRef(null);
+  const progressRef = useRef(null);
+  const hintRef = useRef(null);
   const footerPrevRef = useRef(null);
   const footerNextRef = useRef(null);
   const onNavigateRef = useRef(onNavigate);
@@ -211,6 +213,14 @@ export default function About({ onNavigate, initialEdge = 'start' }) {
       wordElsRef.current,
       extraElsRef.current
     );
+    const progress = Math.min(MAX_PROGRESS, Math.max(0, rawProgress));
+    progressRef.current?.style.setProperty(
+      'transform',
+      `scaleX(${(progress / MAX_PROGRESS).toFixed(3)})`
+    );
+    if (hintRef.current) {
+      hintRef.current.style.opacity = progress > 0.05 ? '0' : '1';
+    }
   }, []);
 
   const stopLerp = useCallback(() => {
@@ -510,6 +520,15 @@ export default function About({ onNavigate, initialEdge = 'start' }) {
             </ul>
           </article>
         </div>
+
+        <div className="spotlight-progress" aria-hidden="true">
+          <div ref={progressRef} className="spotlight-progress-fill" />
+        </div>
+        {initialEdge !== 'end' && (
+          <p ref={hintRef} className="spotlight-hint" aria-hidden="true">
+            Gulir atau gunakan tombol panah untuk lanjut
+          </p>
+        )}
 
         <nav
           className="page-footer-nav page-stagger"

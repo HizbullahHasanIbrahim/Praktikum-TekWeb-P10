@@ -65,6 +65,28 @@
   --success: #176b39;
   --success-container: #dff5e4;
 
+  /* Footer (mengikuti gradasi langit Hero di Light Mode) */
+  --footer-backdrop: var(--sky-top);
+  --footer-bg-top: var(--sky-top);
+  --footer-bg-mid: var(--sky);
+  --footer-bg-low: var(--sky-low);
+  --footer-glow: var(--halo);
+  --footer-grid: rgba(255, 255, 255, 0.08);
+  --footer-ink: var(--on-sky);
+  --footer-wordmark: #ffffff;
+  --footer-link: rgba(255, 255, 255, 0.92);
+  --footer-link-hover: #ffffff;
+  --footer-muted: rgba(255, 255, 255, 0.78);
+  --footer-muted-soft: rgba(255, 255, 255, 0.72);
+  --footer-muted-strong: rgba(255, 255, 255, 0.9);
+  --footer-line: rgba(255, 255, 255, 0.22);
+  --footer-control: rgba(11, 18, 32, 0.16);
+  --footer-control-hover: rgba(11, 18, 32, 0.28);
+  --footer-control-border: rgba(255, 255, 255, 0.28);
+  --footer-control-border-hover: rgba(255, 255, 255, 0.48);
+  --footer-focus: #ffffff;
+  --footer-veil: rgba(11, 24, 62, 0.34);
+
   /* Tipografi */
   --font-display: 'Figtree', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -141,6 +163,27 @@
 
   --success: #4ade80;
   --success-container: rgba(34, 197, 94, 0.16);
+
+  --footer-backdrop: #040812;
+  --footer-bg-top: #040812;
+  --footer-bg-mid: #060d1f;
+  --footer-bg-low: #081229;
+  --footer-glow: rgba(96, 165, 250, 0.14);
+  --footer-grid: rgba(226, 236, 255, 0.045);
+  --footer-ink: #eef2f8;
+  --footer-wordmark: #f8fafc;
+  --footer-link: rgba(238, 242, 248, 0.86);
+  --footer-link-hover: #ffffff;
+  --footer-muted: rgba(226, 236, 255, 0.62);
+  --footer-muted-soft: rgba(226, 236, 255, 0.54);
+  --footer-muted-strong: rgba(226, 236, 255, 0.8);
+  --footer-line: rgba(226, 236, 255, 0.12);
+  --footer-control: rgba(255, 255, 255, 0.06);
+  --footer-control-hover: rgba(255, 255, 255, 0.14);
+  --footer-control-border: rgba(226, 236, 255, 0.18);
+  --footer-control-border-hover: rgba(226, 236, 255, 0.34);
+  --footer-focus: #60a5fa;
+  --footer-veil: rgba(2, 6, 18, 0.48);
 }
 
 *,

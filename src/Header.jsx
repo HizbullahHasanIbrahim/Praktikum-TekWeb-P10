@@ -388,8 +388,8 @@ export default function Header({
                         <img
                           src={profile.photoUrl}
                           alt={`Foto potret ${fullName}`}
-                          width={1798}
-                          height={1350}
+                          width={1279}
+                          height={960}
                           fetchPriority="high"
                           decoding="async"
                           className="hero-portrait-img"

@@ -3,11 +3,8 @@ import {
   EMAIL,
   GITHUB_URL,
   GITHUB_USERNAME,
-  INSTAGRAM_HANDLE,
-  INSTAGRAM_URL,
-  WHATSAPP_DISPLAY,
-  WHATSAPP_URL,
   profile,
+  socialChannels,
 } from './profileData';
 
 const footerMenu = [
@@ -18,11 +15,7 @@ const footerMenu = [
   { id: 'kontak', label: 'Kontak', href: '#kontak' },
 ];
 
-const footerSocials = [
-  { label: 'WhatsApp', href: WHATSAPP_URL },
-  { label: 'Instagram', href: INSTAGRAM_URL },
-  { label: 'GitHub', href: GITHUB_URL },
-];
+const footerSocials = socialChannels;
 
 const displayChars = Array.from(profile.displayWord || profile.brand);
 
@@ -38,53 +31,83 @@ export default function RevealFooter({ onNavigate }) {
     const stickyQuery = window.matchMedia('(min-width: 768px) and (min-height: 620px)');
     const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
     let rafId = 0;
+    let targetProgress = 0;
+    let currentProgress = 0;
 
-    const updateReveal = () => {
-      rafId = 0;
-      if (!stickyQuery.matches || motionQuery.matches) {
-        footerEl.style.removeProperty('--footer-reveal');
-        return;
-      }
-
+    const computeTarget = () => {
       const footerHeight = footerEl.offsetHeight || 1;
       const maxScroll = Math.max(
         0,
         document.documentElement.scrollHeight - window.innerHeight
       );
+      if (maxScroll <= 2) return 1;
       const revealStart = Math.max(0, maxScroll - footerHeight);
-      const progress =
-        maxScroll <= 2
-          ? 1
-          : Math.min(
-              1,
-              Math.max(
-                0,
-                (window.scrollY - revealStart) / Math.max(1, maxScroll - revealStart)
-              )
-            );
-
-      footerEl.style.setProperty('--footer-reveal', progress.toFixed(4));
+      return Math.min(
+        1,
+        Math.max(
+          0,
+          (window.scrollY - revealStart) / Math.max(1, maxScroll - revealStart)
+        )
+      );
     };
 
-    const scheduleUpdate = () => {
-      if (!rafId) {
-        rafId = window.requestAnimationFrame(updateReveal);
+    const applyReveal = (value) => {
+      const eased = 1 - (1 - value) ** 3;
+      footerEl.style.setProperty('--footer-reveal', eased.toFixed(4));
+    };
+
+    const stopLoop = () => {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
       }
     };
 
-    updateReveal();
-    window.addEventListener('scroll', scheduleUpdate, { passive: true });
-    window.addEventListener('resize', scheduleUpdate);
-    stickyQuery.addEventListener('change', scheduleUpdate);
-    motionQuery.addEventListener('change', scheduleUpdate);
+    const tick = () => {
+      const diff = targetProgress - currentProgress;
+      if (Math.abs(diff) < 0.0008) {
+        currentProgress = targetProgress;
+        applyReveal(currentProgress);
+        rafId = 0;
+        return;
+      }
+      currentProgress += diff * 0.12;
+      applyReveal(currentProgress);
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    const syncImmediate = () => {
+      stopLoop();
+      if (!stickyQuery.matches || motionQuery.matches) {
+        footerEl.style.removeProperty('--footer-reveal');
+        return;
+      }
+      targetProgress = computeTarget();
+      currentProgress = targetProgress;
+      applyReveal(currentProgress);
+    };
+
+    const handleScroll = () => {
+      if (!stickyQuery.matches || motionQuery.matches) return;
+      targetProgress = computeTarget();
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    syncImmediate();
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    window.addEventListener('resize', syncImmediate);
+    stickyQuery.addEventListener('change', syncImmediate);
+    motionQuery.addEventListener('change', syncImmediate);
 
     return () => {
-      if (rafId) window.cancelAnimationFrame(rafId);
+      stopLoop();
       footerEl.style.removeProperty('--footer-reveal');
-      window.removeEventListener('scroll', scheduleUpdate);
-      window.removeEventListener('resize', scheduleUpdate);
-      stickyQuery.removeEventListener('change', scheduleUpdate);
-      motionQuery.removeEventListener('change', scheduleUpdate);
+      window.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('resize', syncImmediate);
+      stickyQuery.removeEventListener('change', syncImmediate);
+      motionQuery.removeEventListener('change', syncImmediate);
     };
   }, []);
 
@@ -300,26 +323,20 @@ export default function RevealFooter({ onNavigate }) {
                   {EMAIL}
                 </a>
               </li>
-              <li>
-                <a
-                  href={WHATSAPP_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="reveal-footer-link"
-                >
-                  {WHATSAPP_DISPLAY}
-                </a>
-              </li>
-              <li>
-                <a
-                  href={INSTAGRAM_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="reveal-footer-link"
-                >
-                  {INSTAGRAM_HANDLE}
-                </a>
-              </li>
+              {socialChannels
+                .filter((channel) => channel.id !== 'github')
+                .map((channel) => (
+                  <li key={channel.id}>
+                    <a
+                      href={channel.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="reveal-footer-link"
+                    >
+                      {channel.value}
+                    </a>
+                  </li>
+                ))}
               <li>
                 <span className="reveal-footer-meta">{profile.location}</span>
               </li>

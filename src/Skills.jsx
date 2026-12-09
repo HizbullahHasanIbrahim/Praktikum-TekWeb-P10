@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { renderStaggerWords, runScopedViewTransition } from './motionUtils';
 import {
   GITHUB_URL,
@@ -12,6 +12,86 @@ function toSkillVtName(name) {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')}`;
+}
+
+function ThemedWidgetImage({ alt, url, onError, onLoad }) {
+  const [displayedUrl, setDisplayedUrl] = useState(url);
+  const [incomingUrl, setIncomingUrl] = useState('');
+  const [incomingReady, setIncomingReady] = useState(false);
+  const requestedUrlRef = useRef(url);
+
+  useEffect(() => {
+    requestedUrlRef.current = url;
+  }, [url]);
+
+  useEffect(() => {
+    if (url === displayedUrl || url === incomingUrl) return undefined;
+
+    let cancelled = false;
+    const image = new Image();
+    image.decoding = 'async';
+    image.onload = () => {
+      if (!cancelled && requestedUrlRef.current === url) {
+        setIncomingReady(false);
+        setIncomingUrl(url);
+      }
+    };
+    image.onerror = () => {
+      if (!cancelled && requestedUrlRef.current === url) {
+        onError(url);
+      }
+    };
+    image.src = url;
+
+    return () => {
+      cancelled = true;
+      image.onload = null;
+      image.onerror = null;
+    };
+  }, [displayedUrl, incomingUrl, onError, url]);
+
+  useEffect(() => {
+    if (!incomingUrl || !incomingReady) return undefined;
+
+    const timer = window.setTimeout(() => {
+      if (requestedUrlRef.current === incomingUrl) {
+        setDisplayedUrl(incomingUrl);
+      }
+      setIncomingUrl('');
+      setIncomingReady(false);
+    }, 240);
+
+    return () => window.clearTimeout(timer);
+  }, [incomingReady, incomingUrl]);
+
+  return (
+    <div className="stat-image-stack">
+      <img
+        src={displayedUrl}
+        alt={alt}
+        decoding="async"
+        className="stat-img"
+        onLoad={onLoad}
+        onError={() => onError(displayedUrl)}
+      />
+      {incomingUrl && (
+        <img
+          src={incomingUrl}
+          alt=""
+          aria-hidden="true"
+          decoding="async"
+          className={`stat-img stat-img-next ${incomingReady ? 'is-visible' : ''}`}
+          onLoad={() => {
+            onLoad();
+            if (requestedUrlRef.current === incomingUrl) {
+              setIncomingReady(true);
+            }
+          }}
+          onError={() => onError(incomingUrl)}
+        />
+      )}
+    </div>
+  );
 }
 
 function buildGithubWidgets(theme) {
@@ -106,6 +186,7 @@ export default function Skills({ onNavigate, theme = 'light' }) {
   const [activeCategory, setActiveCategory] = useState('Semua');
   const [hasFiltered, setHasFiltered] = useState(false);
   const [failedUrls, setFailedUrls] = useState({});
+  const [loadedWidgets, setLoadedWidgets] = useState({});
   const allChipRef = useRef(null);
 
   const filteredSkills =
@@ -134,9 +215,15 @@ export default function Skills({ onNavigate, theme = 'light' }) {
     );
   }
 
-  function markWidgetFailed(url) {
+  const markWidgetFailed = useCallback((url) => {
     setFailedUrls((prev) => (prev[url] ? prev : { ...prev, [url]: true }));
-  }
+  }, []);
+
+  const markWidgetLoaded = useCallback((widgetId) => {
+    setLoadedWidgets((prev) =>
+      prev[widgetId] ? prev : { ...prev, [widgetId]: true }
+    );
+  }, []);
 
   return (
     <section id="keahlian" className="section page-view skills-view">
@@ -230,7 +317,8 @@ export default function Skills({ onNavigate, theme = 'light' }) {
 
           {/* Slot 2–5: Top Languages, Overview Stats, Streak, & Activity Graph */}
           {githubWidgets.map((widget) => {
-            const isFailed = Boolean(failedUrls[widget.url]);
+            const isFailed =
+              Boolean(failedUrls[widget.url]) && !loadedWidgets[widget.id];
             return (
               <div
                 key={widget.id}
@@ -251,13 +339,11 @@ export default function Skills({ onNavigate, theme = 'light' }) {
 
                   <div className={`stat-media ${widget.mediaClass}`}>
                     {!isFailed ? (
-                      <img
-                        key={widget.url}
-                        src={widget.url}
+                      <ThemedWidgetImage
                         alt={widget.alt}
-                        decoding="async"
-                        className="stat-img"
-                        onError={() => markWidgetFailed(widget.url)}
+                        url={widget.url}
+                        onError={markWidgetFailed}
+                        onLoad={() => markWidgetLoaded(widget.id)}
                       />
                     ) : (
                       <div className="stat-fallback">

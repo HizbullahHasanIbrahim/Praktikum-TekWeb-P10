@@ -9,15 +9,7 @@ import CursorFollower from './CursorFollower';
 import WaveCurtain from './WaveCurtain';
 import RevealFooter from './RevealFooter';
 import { renderStaggerWords, usePointerDepth } from './motionUtils';
-import {
-  EMAIL,
-  GITHUB_URL,
-  GITHUB_USERNAME,
-  INSTAGRAM_HANDLE,
-  INSTAGRAM_URL,
-  WHATSAPP_DISPLAY,
-  WHATSAPP_URL,
-} from './profileData';
+import { EMAIL } from './profileData';
 
 const PAGE_ORDER = ['home', 'tentang', 'keahlian', 'proyek', 'kontak'];
 const PAGE_LABELS = {
@@ -34,48 +26,6 @@ const PAGE_TITLES = {
   proyek: 'Proyek — Hizbullah Hasan Ibrahim',
   kontak: 'Kontak — Hizbullah Hasan Ibrahim',
 };
-
-const contactChannels = [
-  {
-    id: 'whatsapp',
-    label: 'WhatsApp',
-    value: WHATSAPP_DISPLAY,
-    href: WHATSAPP_URL,
-    ariaLabel: `Hubungi via WhatsApp di ${WHATSAPP_DISPLAY}`,
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20.5l1.6-5.2A8.5 8.5 0 1 1 21 11.5Z" />
-        <path d="M9.4 8.8c.2-.4.4-.4.7-.4h.6c.2 0 .4.1.5.4l.7 1.6c.1.2 0 .5-.1.6l-.5.6c-.1.1-.2.3-.1.5.4.8 1.2 1.6 2 2 .2.1.4 0 .5-.1l.6-.5c.2-.2.4-.2.6-.1l1.6.7c.3.1.4.3.4.5v.6c0 .3 0 .5-.4.7-.6.4-1.6.6-2.8.1-1.5-.6-3.3-2.4-3.9-3.9-.5-1.2-.3-2.2.1-2.8Z" />
-      </svg>
-    ),
-  },
-  {
-    id: 'instagram',
-    label: 'Instagram',
-    value: INSTAGRAM_HANDLE,
-    href: INSTAGRAM_URL,
-    ariaLabel: `Kunjungi Instagram ${INSTAGRAM_HANDLE}`,
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <rect x="3" y="3" width="18" height="18" rx="5" />
-        <circle cx="12" cy="12" r="4" />
-        <circle cx="17.25" cy="6.75" r="0.85" fill="currentColor" stroke="none" />
-      </svg>
-    ),
-  },
-  {
-    id: 'github',
-    label: 'GitHub',
-    value: `@${GITHUB_USERNAME}`,
-    href: GITHUB_URL,
-    ariaLabel: `Buka profil GitHub @${GITHUB_USERNAME}`,
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21" />
-      </svg>
-    ),
-  },
-];
 
 // Durasi fase Wave Curtain (ms)
 const CURTAIN_COVER_MS = 420;
@@ -419,9 +369,10 @@ function App() {
   );
 
   useEffect(() => {
-    const handlePopState = () => {
+    const syncPageFromLocation = () => {
       if (window.location.hash.toLowerCase() === '#main-content') return;
       const nextHashPage = getPageFromHash();
+      if (nextHashPage === activePageRef.current) return;
       const entryEdge =
         (activePageRef.current === 'kontak' && nextHashPage === 'proyek') ||
         (activePageRef.current === 'keahlian' && nextHashPage === 'tentang')
@@ -430,16 +381,11 @@ function App() {
       navigateTo(nextHashPage, { updateHash: false, entryEdge });
     };
 
-    const handleHashChange = () => {
-      if (window.location.hash.toLowerCase() === '#main-content') return;
-      navigateTo(getPageFromHash(), { updateHash: false, entryEdge: 'start' });
-    };
-
-    window.addEventListener('popstate', handlePopState);
-    window.addEventListener('hashchange', handleHashChange);
+    window.addEventListener('popstate', syncPageFromLocation);
+    window.addEventListener('hashchange', syncPageFromLocation);
     return () => {
-      window.removeEventListener('popstate', handlePopState);
-      window.removeEventListener('hashchange', handleHashChange);
+      window.removeEventListener('popstate', syncPageFromLocation);
+      window.removeEventListener('hashchange', syncPageFromLocation);
     };
   }, [navigateTo]);
 
@@ -566,6 +512,16 @@ function App() {
     }, 2000);
   }
 
+  function handleScrollToFooter() {
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({
+      top: Math.max(0, document.documentElement.scrollHeight - window.innerHeight),
+      behavior: prefersReduced ? 'auto' : 'smooth',
+    });
+  }
+
   const isCopied = copyStatus === 'copied';
   const isCopyError = copyStatus === 'error';
 
@@ -618,7 +574,7 @@ function App() {
                     </h1>
 
                     <p className="closing-intro text-focus-reveal" style={{ '--text-step': 0 }}>
-                      Untuk kebutuhan magang, kerja sama pengembangan front-end, atau diskusi seputar karya di atas, silakan kirim email atau hubungi kanal di bawah.
+                      Untuk kebutuhan magang, kerja sama pengembangan front-end, atau diskusi seputar karya di atas, silakan kirim email langsung atau gulir ke bawah untuk kanal sosial media.
                     </p>
 
                     <div className="closing-actions page-stagger" style={{ '--step': 1 }}>
@@ -661,33 +617,6 @@ function App() {
                       </button>
                     </div>
 
-                    <ul className="contact-channels page-stagger" style={{ '--step': 2 }} aria-label="Kanal kontak cepat">
-                      {contactChannels.map((channel) => (
-                        <li key={channel.id} className="contact-channel-item">
-                          <a
-                            href={channel.href}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="contact-channel-link"
-                            aria-label={channel.ariaLabel}
-                          >
-                            <span className="contact-channel-icon" aria-hidden="true">
-                              {channel.icon}
-                            </span>
-                            <span className="contact-channel-text">
-                              <span className="contact-channel-label">{channel.label}</span>
-                              <span className="contact-channel-value">{channel.value}</span>
-                            </span>
-                            <span className="contact-channel-arrow" aria-hidden="true">
-                              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-                                <path d="M4.5 11.5 11.5 4.5M6 4.5h5.5V10" />
-                              </svg>
-                            </span>
-                          </a>
-                        </li>
-                      ))}
-                    </ul>
-
                     <span className="sr-only" aria-live="polite">
                       {isCopied
                         ? `Alamat email ${EMAIL} disalin ke papan klip.`
@@ -697,7 +626,7 @@ function App() {
                     </span>
                   </div>
 
-                  <nav className="page-footer-nav page-stagger" style={{ '--step': 3 }} aria-label="Navigasi antar halaman">
+                  <nav className="page-footer-nav page-stagger" style={{ '--step': 2 }} aria-label="Navigasi antar halaman">
                     <a
                       href="#proyek"
                       className="page-nav-link page-nav-prev"
@@ -712,9 +641,16 @@ function App() {
                       <span>Proyek</span>
                     </a>
 
-                    <span className="contact-reveal-hint" aria-hidden="true">
-                      Gulir ke bawah
-                    </span>
+                    <button
+                      type="button"
+                      className="contact-reveal-hint"
+                      onClick={handleScrollToFooter}
+                    >
+                      <span>Sosial media &amp; info</span>
+                      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M8 3v10M4 9l4 4 4-4" />
+                      </svg>
+                    </button>
 
                     <a
                       href="#home"

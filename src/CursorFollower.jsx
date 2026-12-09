@@ -6,14 +6,16 @@ const MOTION_PREF_QUERY = '(prefers-reduced-motion: no-preference)';
 const INTERACTIVE_SELECTOR =
   'a, button, [role="button"], .filter-chip, .project-card';
 const LIGHT_OVERRIDE_SELECTOR = [
-  '.sky-header .btn-secondary',
-  '.closing-card .btn-secondary',
-  '.floating-nav-wrap:not(.is-scrolled) .nav-cta',
   '.floating-nav-wrap:not(.is-scrolled) .nav-pill-link.is-active',
-  '.btn-arrow-disc',
-  '.btn-menu-disc',
-  '.contact-channel-icon',
 ].join(', ');
+const THEME_DEPENDENT_LIGHT_SELECTOR =
+  [
+    '.sky-header .btn-secondary',
+    '.closing-card .btn-secondary',
+    '.floating-nav-wrap:not(.is-scrolled) .nav-cta',
+    '.btn-arrow-disc',
+    '.btn-menu-disc',
+  ].join(', ');
 const SKY_SURFACE_SELECTOR = [
   '.sky-header',
   '.closing-card',
@@ -50,9 +52,12 @@ function isFinePointer(event) {
   return event.pointerType === 'mouse' || event.pointerType === 'pen';
 }
 
-function inspectSurface(target) {
+function inspectSurface(target, theme) {
   const el = target instanceof Element ? target : null;
-  const isLightOverride = Boolean(el?.closest(LIGHT_OVERRIDE_SELECTOR));
+  const isLightOverride =
+    Boolean(el?.closest(LIGHT_OVERRIDE_SELECTOR)) ||
+    (theme === 'light' &&
+      Boolean(el?.closest(THEME_DEPENDENT_LIGHT_SELECTOR)));
   const isSkySurface = Boolean(el?.closest(SKY_SURFACE_SELECTOR));
   const interactiveEl = el?.closest(INTERACTIVE_SELECTOR);
   const isInteractive = Boolean(interactiveEl && !interactiveEl.matches(':disabled'));
@@ -122,6 +127,7 @@ export default function CursorFollower({ activePage, theme = 'light' }) {
   const canvasRef = useRef(null);
   const clearWaveRef = useRef(null);
   const wavePaletteRef = useRef(null);
+  const themeRef = useRef(theme);
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
@@ -570,7 +576,10 @@ export default function CursorFollower({ activePage, theme = 'light' }) {
       const x = event.clientX;
       const y = event.clientY;
       const now = performance.now();
-      const { isSky, isInteractive } = inspectSurface(event.target);
+      const { isSky, isInteractive } = inspectSurface(
+        event.target,
+        themeRef.current
+      );
 
       const dx = lastMoveX === null ? 0 : x - lastMoveX;
       const dy = lastMoveY === null ? 0 : y - lastMoveY;
@@ -658,7 +667,7 @@ export default function CursorFollower({ activePage, theme = 'light' }) {
 
       const x = event.clientX;
       const y = event.clientY;
-      const { isSky } = inspectSurface(event.target);
+      const { isSky } = inspectSurface(event.target, themeRef.current);
 
       // Triple ombak konsentris saat klik
       spawnRipple({
@@ -752,6 +761,7 @@ export default function CursorFollower({ activePage, theme = 'light' }) {
 
   useEffect(() => {
     if (!enabled) return;
+    themeRef.current = theme;
     wavePaletteRef.current = readWavePalette();
   }, [enabled, theme]);
 
