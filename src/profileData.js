@@ -38,7 +38,7 @@ export const profile = {
   initials: 'HIZHI',
   tagline: 'Front-End Web Developer',
   summary:
-    'Membangun antarmuka web responsif dengan React, Next.js, dan Three.js—dari ruang kerja kolaboratif hingga simulasi 3D interaktif.',
+    'Membangun antarmuka web responsif dengan React, Next.js, dan Three.js dari ruang kerja kolaboratif hingga simulasi 3D interaktif.',
   location: 'Yogyakarta, Indonesia',
   photoUrl: '/fotoku/fotoku.webp',
   email: EMAIL,

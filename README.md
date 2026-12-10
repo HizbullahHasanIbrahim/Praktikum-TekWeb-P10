@@ -1,88 +1,157 @@
-# Portofolio Web — Praktikum 10 (React + Vite)
+# Portofolio Hizbullah Hasan Ibrahim
 
-Halaman profil dan portofolio pribadi **Hizbullah Hasan Ibrahim** yang dibangun menggunakan React (JavaScript `.jsx`) dan CSS murni di atas Vite tanpa library UI atau animasi eksternal. Aplikasi disusun sebagai empat tampilan penuh per halaman (`Beranda`, `Tentang`, `Proyek`, dan `Kontak`) dengan sinkronisasi hash URL, transisi antar-halaman memakai native View Transitions API, serta etalase enam proyek dengan gulir horizontal dan modal native `<dialog>`.
+Portofolio web pribadi **Hizbullah Hasan Ibrahim**, mahasiswa S1 Sistem Informasi Universitas Ahmad Dahlan dan alumnus Rekayasa Perangkat Lunak SMK N 1 Bantul. Situs ini menampilkan profil, keahlian, statistik GitHub, proyek unggulan, dan informasi kontak dalam satu pengalaman halaman interaktif.
+
+Dibangun dengan React 19 dan Vite 8, menggunakan CSS murni serta JavaScript/JSX tanpa library UI tambahan.
+
 
 ## Teknologi
 
-- **React 19** (`react` & `react-dom` `^19.3.1`, murni JSX tanpa TypeScript)
-- **Vite** (`^8.4.0`) + `@vitejs/plugin-react`
-- **CSS murni** (`src/index.css` dan `src/App.css`) tanpa Tailwind CSS, GSAP, atau library komponen pihak ketiga
-- **ESLint 10** (`eslint-plugin-react-hooks`, `eslint-plugin-react-refresh`)
-- **Tipografi:** Google Fonts (`Figtree` & `Inter`)
+- React 19
+- React DOM 19
+- Vite 8
+- JavaScript (JSX)
+- CSS murni
+- ESLint 10
+- View Transitions API dan Web Animations API
+- Google Fonts: Figtree dan Inter
 
-## Struktur Proyek
+## Halaman
+
+Aplikasi menggunakan hash navigation dengan lima halaman:
+
+- `#home` — Beranda dan profil utama
+- `#tentang` — Cerita perjalanan dan latar pendidikan
+- `#keahlian` — Filter keahlian serta widget statistik GitHub
+- `#proyek` — Etalase enam proyek dengan detail pada dialog modal
+- `#kontak` — Informasi kontak, salin email, dan tautan sosial
+
+## Fitur Utama
+
+### Navigasi dan tampilan
+
+- Navigasi SPA berbasis hash dan History API.
+- Transisi halaman berbasis tirai gelombang (`WaveCurtain`).
+- Dukungan `View Transitions API` pada perubahan tema dan transisi tertentu.
+- Navigasi dengan tombol, tombol panah, serta roda mouse pada desktop.
+- Pencahayaan pointer pada elemen hero dan kartu kontak.
+- Indikator navbar aktif yang menyesuaikan ukuran dan halaman.
+- Menu navigasi responsif untuk perangkat mobile.
+
+### Tema
+
+- Mode terang dan gelap.
+- Preferensi tema tersimpan pada `localStorage`.
+- Sinkronisasi tema dengan preferensi sistem.
+- Sinkronisasi antar-tab melalui `storage` event.
+- Semua animasi mematuhi `prefers-reduced-motion`.
+
+### Tentang
+
+- Cerita profil interaktif yang dibagi menjadi tiga tahapan.
+- Animasi sorot kata berdasarkan progres gulir atau tombol panah.
+- Informasi pendidikan dan enam keahlian inti.
+- Navigasi sebelumnya dan berikutnya antar halaman.
+
+### Keahlian
+
+- Empat kategori filter:
+  - Semua
+  - Front-End & UI
+  - Back-End & DB
+  - Desain & Tools
+- Daftar keahlian meliputi React, Next.js, TypeScript, Tailwind CSS, Three.js, Laravel, PHP, MySQL, Figma, dan Git.
+- Widget GitHub untuk bahasa utama, ringkasan statistik, streak, dan aktivitas kontribusi.
+- Widget otomatis mengikuti tema terang atau gelap dan memiliki fallback jika gagal dimuat.
+
+### Proyek
+
+- Etalase enam proyek:
+  - RekaRuang
+  - Note & Project Workspace
+  - TaskFlow
+  - Earth Live
+  - Interactive 3D Solar System
+  - Pixel Porto
+- Gulir kartu horizontal, tombol sebelumnya/berikutnya, dan navigasi panah keyboard.
+- Detail proyek pada elemen `<dialog>` dengan galeri tangkapan layar.
+- Tautan langsung ke repository GitHub tiap proyek.
+
+### Kontak dan aksesibilitas
+
+- Tombol kirim email dan salin alamat email ke clipboard.
+- Status keberhasilan atau kegagalan penyalinan email.
+- Tautan WhatsApp, Instagram, dan GitHub.
+- Skip link menuju konten utama.
+- Focus management saat berpindah halaman.
+- `aria-label`, `aria-current`, pembacaan judul dengan elemen SR-only, dan dukungan keyboard.
+
+## Struktur Folder
 
 ```text
 .
 ├── index.html
-├── eslint.config.js
 ├── package.json
 ├── vite.config.js
+├── eslint.config.js
 ├── public/
 │   ├── favicon.svg
 │   ├── fotoku/
-│   │   └── fotoku.jpeg
+│   │   ├── fotoku.png
+│   │   └── fotoku.webp
 │   └── projek/
-│       ├── earth-live-globe/cover.png
-│       ├── note-project-workspace/{cover.png, content.png}
-│       ├── pixel-porto/{cover.png, content-game.png, content-project.png}
-│       ├── rekaruang/{cover.png, content.png}
-│       ├── task-flow/{cover.png, content.png}
-│       └── tata-surya-3d/cover.png
+│       ├── earth-live-globe/
+│       ├── note-project-workspace/
+│       ├── pixel-porto/
+│       ├── rekaruang/
+│       ├── task-flow/
+│       └── tata-surya-3d/
 └── src/
     ├── main.jsx
     ├── App.jsx
+    ├── App.css
+    ├── index.css
     ├── Header.jsx
     ├── About.jsx
+    ├── Skills.jsx
     ├── Projects.jsx
+    ├── CursorFollower.jsx
+    ├── WaveCurtain.jsx
+    ├── RevealFooter.jsx
     ├── motionUtils.jsx
-    ├── index.css
-    └── App.css
+    └── profileData.js
 ```
 
-## Fitur Utama
+## Menjalankan Proyek
 
-### 1. Navigasi 4 Halaman & View Transitions ([`src/App.jsx`](src/App.jsx))
-- Memisahkan konten ke empat tampilan (`home`, `tentang`, `proyek`, `kontak`) yang disinkronkan lewat `window.history.pushState`, `popstate`, dan `hashchange`.
-- Setiap halaman mempertahankan landmark HTML5 utuh (satu `<header>` dan satu `<main id="main-content">`) serta memperbarui `document.title` dan pemindahan fokus saat berpindah halaman.
-- Di viewport desktop (`>= 1024px`), guliran roda mouse (`wheel`) di atas maupun bawah memindahkan halaman berikutnya atau sebelumnya dengan cooldown `800ms` dan akumulator delta agar momentum trackpad tidak melompat dua halaman.
-- Halaman `Kontak` menyediakan kartu penutup dengan tautan email langsung (`mailto:hasanjo365@gmail.com`), tombol salin email ke clipboard dengan status feedback, navigasi antar-halaman, dan tautan GitHub.
+Prasyarat:
 
-### 2. Navbar Adaptif & Split Hero ([`src/Header.jsx`](src/Header.jsx))
-- Navbar melayang persisten (`.floating-nav-wrap`) otomatis berganti ke tampilan frosted glass berkontras gelap (`.is-scrolled`) saat berada di halaman berlatar terang (`Tentang`, `Proyek`, `Kontak`) maupun ketika halaman di-scroll.
-- Menu mobile dapat dibuka/ditutup lewat tombol menu, tombol `Escape`, atau klik di luar area navigasi.
-- Bagian `Beranda` menampilkan Split Hero berlatar biru dengan dua CTA (`Lihat Proyek` dan `GitHub`) serta bingkai foto potret `4 / 5` (`/fotoku/fotoku.jpeg`) beserta fallback inisial `HHI` jika gambar gagal dimuat.
-
-### 3. Profil & Filter Keahlian ([`src/About.jsx`](src/About.jsx))
-- Menampilkan ringkasan latar belakang pendidikan (S1 Sistem Informasi UAD dan RPL SMK N 1 Bantul) serta daftar 15 keahlian yang dapat disaring ke dalam 4 kategori (`Semua`, `Front-End & UI`, `Back-End & DB`, `Desain & Tools`).
-- Perubahan kategori menggunakan View Transition terisolasi pada `.skills-list` (`data-vt-scope="skills"`), lengkap dengan pemulihan fokus otomatis ke tombol `Semua` saat filter di-reset.
-
-### 4. Etalase Proyek Horizontal & Modal Detail ([`src/Projects.jsx`](src/Projects.jsx))
-- Merender enam proyek dari array data (`RekaRuang`, `Note & Project Workspace`, `TaskFlow`, `Earth Live`, `Interactive 3D Solar System`, dan `Pixel Porto`).
-- Mendukung tombol navigasi `Prev`/`Next`, panah keyboard (`ArrowLeft`/`ArrowRight`), serta gulir roda mouse halus berbasis `requestAnimationFrame` lerp di desktop yang otomatis menyambung ke halaman `Tentang` atau `Kontak` saat mencapai ujung strip kartu setelah jeda aman `280ms`.
-- Detail proyek dibuka lewat elemen native `<dialog>` lengkap dengan galeri tangkapan layar yang di-preload dan di-decode terlebih dahulu sebelum menjalankan View Transition (`data-vt-scope="modal-gallery"`).
-
-### 5. Aksesibilitas & Preferensi Gerak ([`src/motionUtils.jsx`](src/motionUtils.jsx), [`src/App.css`](src/App.css))
-- Animasi judul `<h1>` per kata menggunakan struktur `.sr-only` untuk judul utuh agar pembaca layar tetap membacanya secara berkesinambungan.
-- Seluruh animasi (`word-rise`, sapuan `.marker-highlight`, `.page-stagger`, dan View Transitions) menghormati `@media (prefers-reduced-motion: reduce)`.
-
-## Perintah Pengembangan
-
-Pastikan Node.js dan npm sudah terpasang, lalu jalankan perintah berikut dari root proyek:
+- Node.js
+- npm
 
 ```bash
-# 1. Instal dependensi
+# Instal dependensi
 npm install
 
-# 2. Jalankan server pengembangan lokal (Vite)
+# Jalankan server pengembangan
 npm run dev
 
-# 3. Pemeriksaan statis ESLint
+# Jalankan pemeriksaan ESLint
 npm run lint
 
-# 4. Build produksi ke folder dist/
+# Buat build produksi
 npm run build
 
-# 5. Pratinjau hasil build produksi
+# Pratinjau build produksi
 npm run preview
 ```
+
+## Konfigurasi
+
+Informasi profil, keahlian, dan tautan sosial terpusat pada:
+
+- `src/profileData.js`
+
+Daftar proyek beserta gambar dan deskripsinya dikelola pada:
+
+- `src/Projects.jsx`
